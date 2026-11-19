@@ -1,0 +1,6 @@
+.lia.cache
+*.aux
+*.cache
+*.glob
+*.o
+.crocqcache

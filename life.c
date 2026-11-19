@@ -1,0 +1,124 @@
+#include <stdio.h>
+#include <string.h>
+
+#define ROWS 10
+#define COLS 20
+#define DEAD '.'
+#define ALIVE '*'
+
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+
+// requires: 0 <= x < 20 && 0 <= y < 10
+char get_cell(char *grid, int x, int y) {
+  return grid[y*COLS + x];
+}
+
+/*@
+  SPEC life_spec.v:set_cell_spec <{
+    WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, state: bool
+    PRE [ tptr tschar, tint, tint, tschar ]
+      PROP  (writable_share sh; rows = 10; cols = 20; 0 <= x < cols; 0 <= y < rows)
+      PARAMS (p; Vint (Int.repr x);
+          Vint (Int.repr y);
+          Vint (Int.repr (if state then 1 else 0)))
+      SEP   (gridrep sh rows cols g p)
+    POST [ tvoid ]
+      PROP ()
+      RETURN ()
+      SEP   (gridrep sh rows cols (update_grid g x y state) p)
+  }>
+  PROOF verif_life.v:body_set_cell
+*/
+void set_cell(char *grid, int x, int y, char state) {
+  grid[y*COLS + x] = state;
+}
+
+/*@
+  PROOF verif_life.v:body_init
+  SPEC life_spec.v:init_spec <{
+    DECLARE _init_grid
+    WITH p: val, sh: share, rows: Z, cols: Z
+    PRE [ tptr tschar ]
+      PROP  (readable_share sh; rows = 10; cols = 20)
+      PARAMS (p)
+      SEP   (data_at_ sh (tarray tschar (rows * cols)) p)
+    POST [ tvoid ]
+      PROP ()
+      RETURN ()
+      SEP   (gridrep sh rows cols (fun y => fun x => false) p)
+  }>
+*/
+void init_grid(char *grid) {
+  int y = 0;
+  while (y < ROWS) {
+    int x = 0;
+    while (x < COLS) {
+      set_cell(grid, x, y, DEAD);
+      x++;
+    }
+    y++;
+  }
+  // memset(grid, DEAD, ROWS*COLS);
+}
+
+int neighbors(char *grid, int x, int y) {
+  int count = 0;
+  for (int yo = MAX(0, y-1); yo <= MIN(ROWS-1, y+1); yo++) {
+    for (int xo = MAX(0, x-1); xo <= MIN(COLS-1, x+1); xo++) {
+      if (xo == x && yo == y) continue;
+      if (get_cell(grid, xo, yo) == ALIVE) count++;
+    }
+  }
+  return count;
+}
+
+void world_step(char *old, char *new) {
+  for (int y = 0; y < ROWS; y++) {
+    for (int x = 0; x < COLS; x++) {
+      int n = neighbors(old, x, y);
+      if (get_cell(old, x, y) == ALIVE) {
+        if (n == 2 || n == 3) {
+          set_cell(new, x, y, ALIVE);
+        }
+        else {
+          set_cell(new, x, y, DEAD);
+        }
+      } else if (n == 3) {
+          set_cell(new, x, y, ALIVE);
+      }
+      else {
+        set_cell(new, x, y, DEAD);
+      }
+    }
+  }
+}
+
+void print_grid(char *grid) {
+  for (int y = 0; y < ROWS; y++) {
+    for (int x = 0; x < COLS; x++) {
+      putchar(get_cell(grid, x, y));
+      // printf("%d", neighbors(grid, x, y));
+    }
+    printf("\n");
+  }
+  printf("\n");
+}
+
+// ccomp life.c -o life.o && ./life.o
+int main() {
+  char grid1[COLS*ROWS];
+  init_grid(grid1);
+  char grid2[COLS*ROWS];
+  set_cell(grid1, 9, 4, ALIVE);
+  set_cell(grid1, 9, 5, ALIVE);
+  set_cell(grid1, 9, 6, ALIVE);
+  set_cell(grid1, 8, 3, ALIVE);
+  set_cell(grid1, 8, 4, ALIVE);
+  set_cell(grid1, 8, 5, ALIVE);
+  print_grid(grid1);
+  world_step(grid1, grid2);
+  print_grid(grid2);
+  world_step(grid2, grid1);
+  print_grid(grid1);
+}
