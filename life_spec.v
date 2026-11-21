@@ -29,7 +29,7 @@ PRE [ tptr tschar, tint, tint, tschar ]
 POST [ tvoid ]
   PROP ()
   RETURN ()
-  SEP   (gridrep sh rows cols (update_grid g x y state) p).
+  SEP   (gridrep sh rows cols (upd_grid g x y state) p).
     
 Definition init_spec : ident * funspec :=
 (* This SPEC was defined by an inline clause in life.c *)

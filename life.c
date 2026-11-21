@@ -16,6 +16,7 @@ char get_cell(char *grid, int x, int y) {
 
 /*@
   SPEC life_spec.v:set_cell_spec <{
+    DECLARE _set_cell
     WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, state: bool
     PRE [ tptr tschar, tint, tint, tschar ]
       PROP  (writable_share sh; rows = 10; cols = 20; 0 <= x < cols; 0 <= y < rows)
@@ -26,7 +27,7 @@ char get_cell(char *grid, int x, int y) {
     POST [ tvoid ]
       PROP ()
       RETURN ()
-      SEP   (gridrep sh rows cols (update_grid g x y state) p)
+      SEP   (gridrep sh rows cols (upd_grid g x y state) p)
   }>
   PROOF verif_life.v:body_set_cell
 */

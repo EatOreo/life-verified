@@ -1,49 +1,14 @@
 Require Import VST.floyd.proofauto.
 Require Import Stdlib.Lists.List.
 
-Definition seq_Z (to : Z) := 
-  map (Z.of_nat) (seq 0 (Z.to_nat to)).
-
-Example ex_seq_Z : seq_Z 3 = [0; 1; 2].
+Example ex_upto : upto 3 = [0; 1; 2].
 Proof. compute. reflexivity. Qed.
-
-Lemma seq_Z_length : forall (to : Z),
-  0 <= to ->
-  Zlength (seq_Z to) = to.
-Proof.
-  intros.
-  rewrite Zlength_correct.
-  unfold seq_Z.
-  rewrite length_map.
-  rewrite length_seq.
-  rewrite Z2Nat.id by lia.
-  reflexivity.
-Qed.
-
-Lemma seq_Z_znth : forall (to n : Z), 
-  0 <= n < to ->
-  Znth n (seq_Z to) = n.
-Proof.
-  intros.
-  unfold seq_Z.
-  rewrite Znth_map.
-  - unfold Znth.
-    destruct (Z_lt_dec n 0).
-    + lia.
-    + rewrite seq_nth.
-      * apply Z2Nat.id; lia.
-      * apply Z2Nat.inj_lt; lia.
-  - rewrite Zlength_correct.
-    rewrite length_seq.
-    rewrite Z2Nat.id by lia.
-    apply H.
-Qed.
 
 (* column number to cell (true = alive, false = dead) *)
 Definition row := Z -> bool.
 
 Definition list_row (cols : Z) (r : row) : list bool :=
-  map r (seq_Z cols).
+  map r (upto (Z.to_nat cols)).
 
 Example ex_list_row : 
   list_row 3 (fun c => c =? 1)
@@ -56,13 +21,25 @@ Proof.
   intros.
   destruct cols.
   - compute. reflexivity.
-  - unfold list_row. unfold seq_Z. simpl.
+  - unfold list_row. simpl.
     set (x := PosDef.Pos.to_nat p).
     rewrite list_length_map.
-    rewrite list_length_map.
-    rewrite length_seq.
-    reflexivity.
+    apply upto_length.
   - simpl. reflexivity.
+Qed.
+
+Lemma same_row_in_scope: forall (r1 r2 : row) (cols : Z),
+  (forall (x : Z), 0 <= x < cols -> r1 x = r2 x) ->
+  list_row cols r1 = list_row cols r2.
+Proof.
+  intros.
+  unfold list_row.
+  apply map_ext_in.
+  intros. 
+  Search (upto).
+  apply In_upto in H0.
+  rewrite Z2Nat.id in H0; try lia.
+  apply H in H0. apply H0.
 Qed.
 
 (* row number to row, y -> x -> cell*)
@@ -70,7 +47,7 @@ Definition grid := Z -> row.
 
 (* how the grid is layed out in 2-dimensions *)
 Definition list_grid (rows cols : Z) (g : grid): list (list bool) :=
-  map (list_row cols) (map g (seq_Z rows)).
+  map (list_row cols) (map g (upto (Z.to_nat rows))).
 
 Example ex_list_grid1 : 
   list_grid 2 2 (fun _ => fun _ => false) = [
@@ -92,14 +69,14 @@ Proof.
   unfold list_grid.
   rewrite Znth_map.
   - rewrite Znth_map.
-    + rewrite seq_Z_znth.
+    + rewrite Znth_upto.
       * reflexivity.
-      * apply H.
-    + rewrite seq_Z_length by lia.
-      apply H.
+      * lia.
+    + rewrite Zlength_upto.
+      rewrite Z2Nat.id; lia.
   - rewrite Zlength_map.
-    rewrite seq_Z_length by lia.
-    apply H.
+    rewrite Zlength_upto.
+    rewrite Z2Nat.id; lia.
 Qed.
 
 Lemma list_grid_indexing : forall (rows cols : Z) (g : grid) (x y : Z) (state : bool),
@@ -110,10 +87,9 @@ Proof.
   rewrite znth_row by auto.
   unfold list_row.
   rewrite Znth_map.
-  - rewrite seq_Z_znth by auto.
-    apply H1.
-  - rewrite seq_Z_length by lia.
-    apply H.
+  - rewrite Znth_upto; auto; try lia.
+  - rewrite Zlength_upto.
+    rewrite Z2Nat.id; lia.
 Qed.
 
 Lemma flat_lists : forall (lgrid : list (list bool)) (rows cols : Z) (y : Z),
@@ -178,36 +154,71 @@ Proof.
   intros.
   rewrite (flattened_indexing (list_grid rows cols g) rows cols x y); auto.
   - rewrite <- (list_grid_indexing rows cols g x y); auto; try lia.
-  - unfold list_grid. do 2 rewrite Zlength_map. apply seq_Z_length. lia.
+  - unfold list_grid. do 2 rewrite Zlength_map. rewrite Zlength_upto. lia.
   - intros. apply row_exists in H1. destruct H1.
-    rewrite H1. unfold list_row. rewrite Zlength_map. apply seq_Z_length. lia.
+    rewrite H1. unfold list_row. rewrite Zlength_map. rewrite Zlength_upto. lia.
 Qed.
 
 Lemma same_grid_in_scope: forall (g1 g2 : grid) (rows cols : Z),
-  (forall (x y : Z), 0 <= x < cols -> 0 <= y < rows -> g1 y x = g2 y x) ->
+  (forall (x y : Z), 0 <= x < cols ->
+    0 <= y < rows -> g1 y x = g2 y x) ->
   list_grid rows cols g1 = list_grid rows cols g2.
 Proof.
+  intros.
+  unfold list_grid.
+  do 2 rewrite map_map.
+  apply map_ext_in.
+  intros.
+  apply same_row_in_scope.
+  intros. apply H; try lia.
+  apply In_upto in H0; lia.
+Qed.
+
+Definition upd_row (r : row) (x' : Z) (state : bool) : row := 
+  fun (x : Z) => if (Z.eqb x' x) then state else r x.
+
+Lemma upd_row_x: forall (r : row) (x : Z) (state : bool),
+  (upd_row r x state) x = state.
+Proof.
+  intros.
+  unfold upd_row.
+  rewrite Z.eqb_refl. reflexivity.
+Qed.
+
+Lemma upd_row_list: forall (cols : Z) (r : row) (x : Z) (state : bool),
+  0 <= x < cols ->
+  list_row cols (upd_row r x state) = upd_Znth x (list_row cols r) state.
+Proof.
+  intros.
+  unfold list_row.
+  rewrite upd_Znth_eq.
+  - unfold upd_row. 
+    rewrite <- H0.
+    apply map_ext.
+    intros.
+    destruct (Z.eq_dec a x).
+    + rewrite e. rewrite Z.eqb_refl. reflexivity.
+    + Search (upto). apply Z.eqb_neq in n. rewrite Z.eqb_sym.
+      rewrite n. reflexivity.
 Admitted.
 
-Definition update_grid (g : grid) (y' x' : Z) (state: bool) : grid :=
+Definition upd_grid (g : grid) (y' x' : Z) (state : bool) : grid :=
   fun (y : Z) => fun (x : Z) =>
     if (andb (Z.eqb x' x) (Z.eqb y' y))
     then state else g y x.
 
-Lemma update_grid_diff: forall (g : grid) (y' x' : Z) (state : bool),
+Lemma upd_grid_diff: forall (g : grid) (y' x' : Z) (state : bool),
   (forall (x y : Z), Z.eqb x' x = false \/ Z.eqb y' y = false -> 
-  g y x = (update_grid g y' x' state) y x).
+  g y x = (upd_grid g y' x' state) y x).
 Proof.
-  intros. destruct H; unfold update_grid; rewrite H.
+  intros. destruct H; unfold upd_grid; rewrite H.
   - rewrite andb_false_l. reflexivity.
   - rewrite andb_false_r. reflexivity.
 Qed.
 
-Lemma update_grid_flat: forall (g : grid) (x y : Z) (state: bool) (rows cols: Z),
+Lemma upd_grid_flat: forall  (rows cols: Z) (g : grid) (x y : Z) (state: bool),
   0 <= x < cols -> 0 <= y < rows ->
-  concat (list_grid rows cols (update_grid g x y state))
+  concat (list_grid rows cols (upd_grid g x y state))
   = upd_Znth (y * cols + x) (concat (list_grid rows cols g)) state.
 Proof.
-  intros. 
-  Search (upd_Znth).
 Admitted.
