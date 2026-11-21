@@ -8,8 +8,8 @@ Definition alive_to_Z (alive : bool) : Z :=
   if alive then 42 (* '*' *) else 46 (* '.' *).
 
 Definition gridrep
-(sh : share) (rows cols: Z)
-(g: grid) (p: val): mpred :=
+(sh : share) (rows cols : Z)
+(g : grid) (p : val) : mpred :=
   data_at 
     sh 
     (tarray tschar (rows * cols))
@@ -18,6 +18,49 @@ Definition gridrep
       (concat (list_grid rows cols g))))
     )
     p.
+
+Definition gridseg
+(sh : share) (rows cols : Z)
+(g : grid) (p : val) (n : nat) : mpred :=
+  EX (rest : list Z),
+  data_at 
+    sh 
+    (tarray tschar (rows * cols))
+    (map Vint (map Int.repr (
+      (firstn n (map alive_to_Z (concat (list_grid rows cols g)))) ++ rest
+    )))
+    p.
+
+Lemma gridseg_complete : forall (sh : share) (rows cols : Z)
+  (g : grid) (p : val) (n : nat),
+  0 < rows -> 0 < cols -> n = Z.to_nat (rows * cols) ->
+  gridseg sh rows cols g p n |-- gridrep sh rows cols g p.
+Proof.
+  intros.
+  unfold gridseg.
+  Intros rest. 
+  subst n.
+  rewrite Zfirstn_exact_length.
+  - unfold gridrep. 
+    destruct rest.
+    + rewrite app_nil_r. cancel.
+    + eapply derives_trans.
+      { apply data_at_local_facts. }
+      apply prop_left. intros.
+      exfalso.
+      rewrite value_fits_eq in H1.
+      simpl in H1.
+      rewrite (unfold_reptype_elim _ (tarray tschar (rows * cols)) _ _ (JMeq_refl _)) in H1.
+      destruct H1.
+      rewrite Zlength_map, Zlength_map, Zlength_app, Zlength_map, Zlength_cons in H2.
+      rewrite flat_grid_Zlength, Z.max_r in H2 by lia.
+      unfold Z.succ in H2.
+      pose proof (Zlength_nonneg rest).
+      lia.
+  - rewrite Zlength_map. rewrite flat_grid_Zlength; lia.
+Qed.
+
+#[export] Hint Resolve gridseg_complete : saturate_local.
     
 Definition set_cell_spec : ident * funspec :=
 (* This SPEC was defined by an inline clause in life.c *)
@@ -40,6 +83,8 @@ POST [ tvoid ]
   RETURN ()
   SEP (gridrep sh rows cols (upd_grid g y x alive) p).
     
+Definition dead_grid : grid := (fun y => fun x => false).
+
 Definition init_spec : ident * funspec :=
 (* This SPEC was defined by an inline clause in life.c *)
 DECLARE _init_grid
@@ -51,6 +96,15 @@ PRE [ tptr tschar ]
 POST [ tvoid ]
   PROP ()
   RETURN ()
-  SEP   (gridrep sh rows cols (fun y => fun x => false) p).
+  SEP   (gridrep sh rows cols dead_grid p).
     
 Definition Gprog := [set_cell_spec; init_spec].
+
+(* The argument list is still a placeholder: replace it with the loop's
+   own variables before the proofs in this file can be closed. *)
+Definition init_grid_outer_loop_inv (p : val) (sh : share) (rows : Z) (cols : Z) :=
+(* This INV was defined by an inline clause in life.c *)
+EX y : val,
+PROP (readable_share sh; rows = 10; cols = 20)
+LOCAL (temp _grid p (*; TODO: *))
+SEP ().

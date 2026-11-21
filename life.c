@@ -53,11 +53,19 @@ void set_cell(char *grid, int x, int y, char cell_state) {
     POST [ tvoid ]
       PROP ()
       RETURN ()
-      SEP   (gridrep sh rows cols (fun y => fun x => false) p)
+      SEP   (gridrep sh rows cols dead_grid p)
   }>
 */
 void init_grid(char *grid) {
   int y = 0;
+  /*@
+    INV life_spec.v:init_grid_outer_loop_inv <{
+      EX y : val,
+      PROP (readable_share sh; rows = 10; cols = 20)
+      LOCAL (temp _grid p (*; TODO: *))
+      SEP ()
+    }>
+  */
   while (y < ROWS) {
     int x = 0;
     while (x < COLS) {
