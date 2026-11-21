@@ -4,6 +4,9 @@ Load "life.v".
 Definition Vprog : varspecs.  mk_varspecs prog. Defined.
 Load "grid.v".
 
+Definition alive_to_Z (alive : bool) : Z :=
+  if alive then 1 else 0.
+
 Definition gridrep
 (sh : share) (rows cols: Z)
 (g: grid) (p: val): mpred :=
@@ -11,7 +14,7 @@ Definition gridrep
     sh 
     (tarray tschar (rows * cols))
     (map Vint (map Int.repr (map 
-      (fun (alive : bool) => if alive then 1 else 0) 
+      alive_to_Z
       (concat (list_grid rows cols g))))
     )
     p.
@@ -21,15 +24,21 @@ Definition set_cell_spec : ident * funspec :=
 DECLARE _set_cell
 WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, state: bool
 PRE [ tptr tschar, tint, tint, tschar ]
-  PROP  (writable_share sh; rows = 10; cols = 20; 0 <= x < cols; 0 <= y < rows)
-  PARAMS (p; Vint (Int.repr x);
-      Vint (Int.repr y);
-      Vint (Int.repr (if state then 1 else 0)))
-  SEP   (gridrep sh rows cols g p)
+  PROP  (
+    writable_share sh;
+    rows = 10; cols = 20;
+    0 <= x < cols; 0 <= y < rows
+  )
+  PARAMS (
+    p; Vint (Int.repr x);
+    Vint (Int.repr y);
+    Vint (Int.repr (alive_to_Z state))
+  )
+  SEP (gridrep sh rows cols g p)
 POST [ tvoid ]
   PROP ()
   RETURN ()
-  SEP   (gridrep sh rows cols (upd_grid g x y state) p).
+  SEP (gridrep sh rows cols (upd_grid g y x state) p).
     
 Definition init_spec : ident * funspec :=
 (* This SPEC was defined by an inline clause in life.c *)

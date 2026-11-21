@@ -15,21 +15,27 @@ char get_cell(char *grid, int x, int y) {
 }
 
 /*@
+  PROOF verif_life.v:body_set_cell
   SPEC life_spec.v:set_cell_spec <{
     DECLARE _set_cell
     WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, state: bool
     PRE [ tptr tschar, tint, tint, tschar ]
-      PROP  (writable_share sh; rows = 10; cols = 20; 0 <= x < cols; 0 <= y < rows)
-      PARAMS (p; Vint (Int.repr x);
-          Vint (Int.repr y);
-          Vint (Int.repr (if state then 1 else 0)))
-      SEP   (gridrep sh rows cols g p)
+      PROP  (
+        writable_share sh;
+        rows = 10; cols = 20;
+        0 <= x < cols; 0 <= y < rows
+      )
+      PARAMS (
+        p; Vint (Int.repr x);
+        Vint (Int.repr y);
+        Vint (Int.repr (alive_to_Z state))
+      )
+      SEP (gridrep sh rows cols g p)
     POST [ tvoid ]
       PROP ()
       RETURN ()
-      SEP   (gridrep sh rows cols (upd_grid g x y state) p)
+      SEP (gridrep sh rows cols (upd_grid g y x state) p)
   }>
-  PROOF verif_life.v:body_set_cell
 */
 void set_cell(char *grid, int x, int y, char state) {
   grid[y*COLS + x] = state;
