@@ -22,7 +22,7 @@ Definition gridrep
 Definition set_cell_spec : ident * funspec :=
 (* This SPEC was defined by an inline clause in life.c *)
 DECLARE _set_cell
-WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, state: bool
+WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, alive: bool
 PRE [ tptr tschar, tint, tint, tschar ]
   PROP  (
     writable_share sh;
@@ -32,13 +32,13 @@ PRE [ tptr tschar, tint, tint, tschar ]
   PARAMS (
     p; Vint (Int.repr x);
     Vint (Int.repr y);
-    Vint (Int.repr (alive_to_Z state))
+    Vint (Int.repr (alive_to_Z alive))
   )
   SEP (gridrep sh rows cols g p)
 POST [ tvoid ]
   PROP ()
   RETURN ()
-  SEP (gridrep sh rows cols (upd_grid g y x state) p).
+  SEP (gridrep sh rows cols (upd_grid g y x alive) p).
     
 Definition init_spec : ident * funspec :=
 (* This SPEC was defined by an inline clause in life.c *)

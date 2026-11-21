@@ -74,6 +74,7 @@ Definition ___compcert_va_float64 : ident := $"__compcert_va_float64".
 Definition ___compcert_va_int32 : ident := $"__compcert_va_int32".
 Definition ___compcert_va_int64 : ident := $"__compcert_va_int64".
 Definition ___stringlit_1 : ident := $"__stringlit_1".
+Definition _cell_state : ident := $"cell_state".
 Definition _count : ident := $"count".
 Definition _get_cell : ident := $"get_cell".
 Definition _grid : ident := $"grid".
@@ -89,7 +90,6 @@ Definition _print_grid : ident := $"print_grid".
 Definition _printf : ident := $"printf".
 Definition _putchar : ident := $"putchar".
 Definition _set_cell : ident := $"set_cell".
-Definition _state : ident := $"state".
 Definition _world_step : ident := $"world_step".
 Definition _x : ident := $"x".
 Definition _xo : ident := $"xo".
@@ -130,7 +130,7 @@ Definition f_set_cell := {|
   fn_return := tvoid;
   fn_callconv := cc_default;
   fn_params := ((_grid, (tptr tschar)) :: (_x, tint) :: (_y, tint) ::
-                (_state, tschar) :: nil);
+                (_cell_state, tschar) :: nil);
   fn_vars := nil;
   fn_temps := nil;
   fn_body :=
@@ -140,7 +140,7 @@ Definition f_set_cell := {|
       (Ebinop Oadd
         (Ebinop Omul (Etempvar _y tint) (Econst_int (Int.repr 20) tint) tint)
         (Etempvar _x tint) tint) (tptr tschar)) tschar)
-  (Etempvar _state tschar))
+  (Etempvar _cell_state tschar))
 |}.
 
 Definition f_init_grid := {|

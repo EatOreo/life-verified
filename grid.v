@@ -78,9 +78,9 @@ Proof.
     rewrite Z2Nat.id; lia.
 Qed.
 
-Lemma list_grid_indexing : forall (rows cols : Z) (g : grid) (x y : Z) (state : bool),
-  0 <= x < cols -> 0 <= y < rows -> g y x = state ->
-  Znth x (Znth y (list_grid rows cols g)) = state.
+Lemma list_grid_indexing : forall (rows cols : Z) (g : grid) (x y : Z) (alive : bool),
+  0 <= x < cols -> 0 <= y < rows -> g y x = alive ->
+  Znth x (Znth y (list_grid rows cols g)) = alive.
 Proof.
   intros.
   rewrite znth_row by auto.
@@ -187,29 +187,29 @@ Proof.
   apply In_upto in H0; lia.
 Qed.
 
-Definition upd_row (r : row) (x' : Z) (state : bool) : row := 
-  fun (x : Z) => if (Z.eqb x' x) then state else r x.
+Definition upd_row (r : row) (x' : Z) (alive : bool) : row := 
+  fun (x : Z) => if (Z.eqb x' x) then alive else r x.
 
-Lemma upd_row_same: forall (r : row) (x : Z) (state : bool),
-  (upd_row r x state) x = state.
+Lemma upd_row_same: forall (r : row) (x : Z) (alive : bool),
+  (upd_row r x alive) x = alive.
 Proof.
   intros.
   unfold upd_row.
   rewrite Z.eqb_refl. reflexivity.
 Qed.
 
-Lemma upd_row_diff: forall (r : row) (x' : Z) (state : bool),
+Lemma upd_row_diff: forall (r : row) (x' : Z) (alive : bool),
   (forall (x : Z), Z.eqb x' x = false -> 
-  r x = (upd_row r x' state) x).
+  r x = (upd_row r x' alive) x).
 Proof.
   intros.
   unfold upd_row.
   rewrite H. reflexivity.
 Qed.
 
-Lemma upd_row_list: forall (cols : Z) (r : row) (x : Z) (state : bool),
+Lemma upd_row_list: forall (cols : Z) (r : row) (x : Z) (alive : bool),
   0 <= x < cols ->
-  list_row cols (upd_row r x state) = upd_Znth x (list_row cols r) state.
+  list_row cols (upd_row r x alive) = upd_Znth x (list_row cols r) alive.
 Proof.
   intros.
   unfold list_row.
@@ -227,11 +227,11 @@ Proof.
   - rewrite Zlength_map. rewrite Zlength_upto. lia.
 Qed.
 
-Definition upd_grid (g : grid) (y' x' : Z) (state : bool) : grid :=
-  fun (y : Z) => if (Z.eqb y' y) then upd_row (g y) x' state else g y.
+Definition upd_grid (g : grid) (y' x' : Z) (alive : bool) : grid :=
+  fun (y : Z) => if (Z.eqb y' y) then upd_row (g y) x' alive else g y.
 
-Lemma upd_grid_same: forall (g : grid) (y x : Z) (state : bool),
-  (upd_grid g y x state) y x = state.
+Lemma upd_grid_same: forall (g : grid) (y x : Z) (alive : bool),
+  (upd_grid g y x alive) y x = alive.
 Proof. 
   intros.
   unfold upd_grid.
@@ -239,9 +239,9 @@ Proof.
   apply upd_row_same.
 Qed.
 
-Lemma upd_grid_diff: forall (g : grid) (y' x' : Z) (state : bool),
+Lemma upd_grid_diff: forall (g : grid) (y' x' : Z) (alive : bool),
   (forall (x y : Z), Z.eqb x' x = false \/ Z.eqb y' y = false -> 
-  g y x = (upd_grid g y' x' state) y x).
+  g y x = (upd_grid g y' x' alive) y x).
 Proof.
   intros. destruct H; unfold upd_grid.  
   - destruct (y' =? y); try auto.
@@ -266,10 +266,10 @@ Proof.
         -- rewrite Z.mul_comm. lia.
 Qed.
 
-Lemma upd_grid_flat: forall (rows cols: Z) (g : grid) (x y : Z) (state: bool),
+Lemma upd_grid_flat: forall (rows cols: Z) (g : grid) (x y : Z) (alive: bool),
   0 <= x < cols -> 0 <= y < rows ->
-  concat (list_grid rows cols (upd_grid g y x state))
-  = upd_Znth (y * cols + x) (concat (list_grid rows cols g)) state.
+  concat (list_grid rows cols (upd_grid g y x alive))
+  = upd_Znth (y * cols + x) (concat (list_grid rows cols g)) alive.
 Proof.
   intros.
   apply Znth_eq_ext.
