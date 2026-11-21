@@ -36,7 +36,6 @@ Proof.
   unfold list_row.
   apply map_ext_in.
   intros. 
-  Search (upto).
   apply In_upto in H0.
   rewrite Z2Nat.id in H0; try lia.
   apply H in H0. apply H0.
@@ -112,7 +111,7 @@ Proof.
       rewrite firstn_exact_length.
       reflexivity.
     + rewrite Znth_pos_cons by lia. 
-      rewrite <- (IHlgrid (rows-1) cols (Z.pos p - 1)); auto; try lia.
+      rewrite <- (IHlgrid (rows-1) cols ((Z.pos p)-1)); auto; try lia.
       * rewrite sublist_app2 by nia. 
         rewrite H3. rewrite Z.add_simpl_r. list_solve.
       * list_solve.
@@ -146,6 +145,20 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma flat_grid_Zlength : forall (g : grid) (rows cols : Z),
+  0 < cols -> 0 < rows ->
+  Zlength (concat (list_grid rows cols g)) = rows * cols.
+Proof.
+  intros.
+  apply Zlength_concat'.
+  - unfold list_grid. do 2 rewrite Zlength_map.
+    rewrite Zlength_upto. apply Z2Nat.id. lia.
+  - apply Forall_forall. intros.
+    apply row_exists in H1. destruct H1.
+    rewrite H1. rewrite Zlength_correct. 
+    rewrite list_row_len. apply Z2Nat.id. lia.
+Qed.
+
 Lemma flat_grid_indexing: forall (g : grid) (rows cols: Z) (x y : Z),
   0 <= x < cols -> 0 <= y < rows ->
   Znth (y * cols + x) (concat (list_grid rows cols g)) 
@@ -161,7 +174,7 @@ Qed.
 
 Lemma same_grid_in_scope: forall (g1 g2 : grid) (rows cols : Z),
   (forall (x y : Z), 0 <= x < cols ->
-    0 <= y < rows -> g1 y x = g2 y x) ->
+  0 <= y < rows -> g1 y x = g2 y x) ->
   list_grid rows cols g1 = list_grid rows cols g2.
 Proof.
   intros.
@@ -177,12 +190,21 @@ Qed.
 Definition upd_row (r : row) (x' : Z) (state : bool) : row := 
   fun (x : Z) => if (Z.eqb x' x) then state else r x.
 
-Lemma upd_row_x: forall (r : row) (x : Z) (state : bool),
+Lemma upd_row_same: forall (r : row) (x : Z) (state : bool),
   (upd_row r x state) x = state.
 Proof.
   intros.
   unfold upd_row.
   rewrite Z.eqb_refl. reflexivity.
+Qed.
+
+Lemma upd_row_diff: forall (r : row) (x' : Z) (state : bool),
+  (forall (x : Z), Z.eqb x' x = false -> 
+  r x = (upd_row r x' state) x).
+Proof.
+  intros.
+  unfold upd_row.
+  rewrite H. reflexivity.
 Qed.
 
 Lemma upd_row_list: forall (cols : Z) (r : row) (x : Z) (state : bool),
@@ -192,33 +214,85 @@ Proof.
   intros.
   unfold list_row.
   rewrite upd_Znth_eq.
-  - unfold upd_row. 
-    rewrite <- H0.
-    apply map_ext.
+  - rewrite length_map. rewrite upto_length.
+    apply map_ext_in.
     intros.
-    destruct (Z.eq_dec a x).
+    destruct (Z.eq_dec a x); unfold upd_row.
     + rewrite e. rewrite Z.eqb_refl. reflexivity.
-    + Search (upto). apply Z.eqb_neq in n. rewrite Z.eqb_sym.
-      rewrite n. reflexivity.
-Admitted.
+    + apply In_upto in H0.
+      apply Z.eqb_neq in n. rewrite Z.eqb_sym.
+      rewrite n. rewrite Znth_map.
+      * rewrite Znth_upto; auto.
+      * rewrite Zlength_upto. apply H0.
+  - rewrite Zlength_map. rewrite Zlength_upto. lia.
+Qed.
 
 Definition upd_grid (g : grid) (y' x' : Z) (state : bool) : grid :=
-  fun (y : Z) => fun (x : Z) =>
-    if (andb (Z.eqb x' x) (Z.eqb y' y))
-    then state else g y x.
+  fun (y : Z) => if (Z.eqb y' y) then upd_row (g y) x' state else g y.
+
+Lemma upd_grid_same: forall (g : grid) (y x : Z) (state : bool),
+  (upd_grid g y x state) y x = state.
+Proof. 
+  intros.
+  unfold upd_grid.
+  rewrite Z.eqb_refl.
+  apply upd_row_same.
+Qed.
 
 Lemma upd_grid_diff: forall (g : grid) (y' x' : Z) (state : bool),
   (forall (x y : Z), Z.eqb x' x = false \/ Z.eqb y' y = false -> 
   g y x = (upd_grid g y' x' state) y x).
 Proof.
-  intros. destruct H; unfold upd_grid; rewrite H.
-  - rewrite andb_false_l. reflexivity.
-  - rewrite andb_false_r. reflexivity.
+  intros. destruct H; unfold upd_grid.  
+  - destruct (y' =? y); try auto.
+    apply upd_row_diff. apply H.
+  - rewrite H. reflexivity.
 Qed.
 
-Lemma upd_grid_flat: forall  (rows cols: Z) (g : grid) (x y : Z) (state: bool),
+Lemma grid_xy_exists: forall (i : Z) (rows cols : Z),
+  0 < cols -> 0 <= i < rows * cols -> 
+  (exists (y x : Z), y * cols + x = i /\ 0 <= x < cols /\ 0 <= y < rows).
+Proof.
+  intros.
+  exists (i / cols), (i mod cols).
+  split.
+  - rewrite Z.mul_comm. symmetry. apply Z.div_mod. lia.
+  - split.
+    + apply Z.mod_pos_bound. apply H.
+    + split.
+      * apply Z.div_pos; lia.
+      * apply Z.div_lt_upper_bound.
+        -- lia.
+        -- rewrite Z.mul_comm. lia.
+Qed.
+
+Lemma upd_grid_flat: forall (rows cols: Z) (g : grid) (x y : Z) (state: bool),
   0 <= x < cols -> 0 <= y < rows ->
-  concat (list_grid rows cols (upd_grid g x y state))
+  concat (list_grid rows cols (upd_grid g y x state))
   = upd_Znth (y * cols + x) (concat (list_grid rows cols g)) state.
 Proof.
-Admitted.
+  intros.
+  apply Znth_eq_ext.
+  - rewrite Zlength_upd_Znth.
+    do 2 rewrite flat_grid_Zlength by lia.
+    reflexivity.
+  - intros.
+    destruct (Z.eq_dec i (y * cols + x)).
+    + subst i.
+      rewrite Znth_upd_Znth_same; try lia.
+      * rewrite flat_grid_indexing; try lia.
+        apply upd_grid_same.
+      * rewrite flat_grid_Zlength by lia.
+        rewrite flat_grid_Zlength in H1 by lia.
+        lia.
+    + rewrite Znth_upd_Znth_diff by lia.
+      rewrite flat_grid_Zlength in H1 by lia.
+      assert (0 < cols) by lia.
+      apply (grid_xy_exists i rows cols) in H2; try lia.
+      destruct H2 as [y'], H2 as [x']. do 1 destruct H2. 
+      destruct H3. subst i.
+      rewrite flat_grid_indexing by lia.
+      rewrite <- upd_grid_diff by lia.
+      rewrite flat_grid_indexing by lia.
+      reflexivity.
+Qed.
