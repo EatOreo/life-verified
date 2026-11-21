@@ -5,7 +5,7 @@ Definition Vprog : varspecs.  mk_varspecs prog. Defined.
 Load "grid.v".
 
 Definition alive_to_Z (alive : bool) : Z :=
-  if alive then 1 else 0.
+  if alive then 42 (* '*' *) else 46 (* '.' *).
 
 Definition gridrep
 (sh : share) (rows cols: Z)
