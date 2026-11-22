@@ -4,3 +4,4 @@
 *.glob
 *.o
 .crocqcache
+*.out

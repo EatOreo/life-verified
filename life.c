@@ -47,29 +47,48 @@ void set_cell(char *grid, int x, int y, char cell_state) {
     DECLARE _init_grid
     WITH p: val, sh: share, rows: Z, cols: Z
     PRE [ tptr tschar ]
-      PROP  (readable_share sh; rows = 10; cols = 20)
+      PROP  (writable_share sh; rows = 10; cols = 20)
       PARAMS (p)
-      SEP   (data_at_ sh (tarray tschar (rows * cols)) p)
+      SEP (data_at_ sh (tarray tschar (rows * cols)) p)
     POST [ tvoid ]
       PROP ()
       RETURN ()
-      SEP   (gridrep sh rows cols dead_grid p)
+      SEP (gridrep sh rows cols dead_grid p)
   }>
 */
 void init_grid(char *grid) {
   int y = 0;
   /*@
     INV life_spec.v:init_grid_outer_loop_inv <{
-      EX y : val,
-      PROP (readable_share sh; rows = 10; cols = 20)
-      LOCAL (temp _grid p (*; TODO: *))
-      SEP ()
+      EX y : Z,
+      PROP (
+        writable_share sh;
+        rows = 10; cols = 20; 0 <= y <= rows
+      )
+      LOCAL (temp _grid p; temp _y (Vint (Int.repr y)))
+      SEP (gridseg sh rows cols dead_grid p (Z.to_nat (y*cols)))
     }>
   */
   while (y < ROWS) {
     int x = 0;
+    /*@
+      INV life_spec.v:init_grid_inner_loop_inv <{
+        EX x : Z,
+        PROP (
+          writable_share sh;
+          rows = 10; cols = 20; 
+          0 <= y < rows; 0 <= x <= cols
+        )
+        LOCAL (
+          temp _grid p;
+          temp _y (Vint (Int.repr y));
+          temp _x (Vint (Int.repr x))
+        )
+        SEP (gridseg sh rows cols dead_grid p (Z.to_nat (y*cols + x)))
+      }>
+    */
     while (x < COLS) {
-      set_cell(grid, x, y, DEAD);
+      grid[y*COLS + x] = DEAD;
       x++;
     }
     y++;
@@ -120,7 +139,7 @@ void print_grid(char *grid) {
   printf("\n");
 }
 
-// ccomp life.c -o life.o && ./life.o
+// ccomp life.c && ./a.out
 int main() {
   char grid1[COLS*ROWS];
   init_grid(grid1);

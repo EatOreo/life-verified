@@ -161,12 +161,14 @@ Definition f_init_grid := {|
           (Ebinop Olt (Etempvar _x tint) (Econst_int (Int.repr 20) tint)
             tint)
           (Ssequence
-            (Scall None
-              (Evar _set_cell (Tfunction
-                                ((tptr tschar) :: tint :: tint :: tschar ::
-                                 nil) tvoid cc_default))
-              ((Etempvar _grid (tptr tschar)) :: (Etempvar _x tint) ::
-               (Etempvar _y tint) :: (Econst_int (Int.repr 46) tint) :: nil))
+            (Sassign
+              (Ederef
+                (Ebinop Oadd (Etempvar _grid (tptr tschar))
+                  (Ebinop Oadd
+                    (Ebinop Omul (Etempvar _y tint)
+                      (Econst_int (Int.repr 20) tint) tint)
+                    (Etempvar _x tint) tint) (tptr tschar)) tschar)
+              (Econst_int (Int.repr 46) tint))
             (Sset _x
               (Ebinop Oadd (Etempvar _x tint) (Econst_int (Int.repr 1) tint)
                 tint))))

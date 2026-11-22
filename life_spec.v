@@ -22,13 +22,13 @@ Definition gridrep
 Definition gridseg
 (sh : share) (rows cols : Z)
 (g : grid) (p : val) (n : nat) : mpred :=
-  EX (rest : list Z),
+  EX (rest : list val),
   data_at 
     sh 
     (tarray tschar (rows * cols))
     (map Vint (map Int.repr (
-      (firstn n (map alive_to_Z (concat (list_grid rows cols g)))) ++ rest
-    )))
+      (firstn n (map alive_to_Z (concat (list_grid rows cols g)))) 
+    )) ++ rest)
     p.
 
 Lemma gridseg_complete : forall (sh : share) (rows cols : Z)
@@ -52,9 +52,10 @@ Proof.
       simpl in H1.
       rewrite (unfold_reptype_elim _ (tarray tschar (rows * cols)) _ _ (JMeq_refl _)) in H1.
       destruct H1.
-      rewrite Zlength_map, Zlength_map, Zlength_app, Zlength_map, Zlength_cons in H2.
+      rewrite Zlength_app, Zlength_map, Zlength_map, Zlength_map, Zlength_cons in H2.
       rewrite flat_grid_Zlength, Z.max_r in H2 by lia.
       unfold Z.succ in H2.
+      destruct H2.
       pose proof (Zlength_nonneg rest).
       lia.
   - rewrite Zlength_map. rewrite flat_grid_Zlength; lia.
@@ -90,21 +91,40 @@ Definition init_spec : ident * funspec :=
 DECLARE _init_grid
 WITH p: val, sh: share, rows: Z, cols: Z
 PRE [ tptr tschar ]
-  PROP  (readable_share sh; rows = 10; cols = 20)
+  PROP  (writable_share sh; rows = 10; cols = 20)
   PARAMS (p)
-  SEP   (data_at_ sh (tarray tschar (rows * cols)) p)
+  SEP (data_at_ sh (tarray tschar (rows * cols)) p)
 POST [ tvoid ]
   PROP ()
   RETURN ()
-  SEP   (gridrep sh rows cols dead_grid p).
+  SEP (gridrep sh rows cols dead_grid p).
     
 Definition Gprog := [set_cell_spec; init_spec].
 
 (* The argument list is still a placeholder: replace it with the loop's
    own variables before the proofs in this file can be closed. *)
-Definition init_grid_outer_loop_inv (p : val) (sh : share) (rows : Z) (cols : Z) :=
+Definition init_grid_outer_loop_inv (p : val) (sh : share) (rows cols : Z) :=
 (* This INV was defined by an inline clause in life.c *)
-EX y : val,
-PROP (readable_share sh; rows = 10; cols = 20)
-LOCAL (temp _grid p (*; TODO: *))
-SEP ().
+EX y : Z,
+PROP (
+  writable_share sh;
+  rows = 10; cols = 20; 0 <= y <= rows
+)
+LOCAL (temp _grid p; temp _y (Vint (Int.repr y)))
+SEP (gridseg sh rows cols dead_grid p (Z.to_nat (y*cols))).
+(* The argument list is still a placeholder: replace it with the loop's
+   own variables before the proofs in this file can be closed. *)
+Definition init_grid_inner_loop_inv (p : val) (sh : share) (rows cols y : Z) :=
+(* This INV was defined by an inline clause in life.c *)
+EX x : Z,
+PROP (
+  writable_share sh;
+  rows = 10; cols = 20;
+  0 <= y < rows; 0 <= x <= cols
+)
+LOCAL (
+  temp _grid p;
+  temp _y (Vint (Int.repr y));
+  temp _x (Vint (Int.repr x))
+)
+SEP (gridseg sh rows cols dead_grid p (Z.to_nat (y*cols + x))).
