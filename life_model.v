@@ -76,7 +76,6 @@ Definition ___compcert_va_int64 : ident := $"__compcert_va_int64".
 Definition ___stringlit_1 : ident := $"__stringlit_1".
 Definition _cell_state : ident := $"cell_state".
 Definition _count : ident := $"count".
-Definition _get_cell : ident := $"get_cell".
 Definition _grid : ident := $"grid".
 Definition _grid1 : ident := $"grid1".
 Definition _grid2 : ident := $"grid2".
@@ -107,23 +106,6 @@ Definition v___stringlit_1 := {|
   gvar_init := (Init_int8 (Int.repr 10) :: Init_int8 (Int.repr 0) :: nil);
   gvar_readonly := true;
   gvar_volatile := false
-|}.
-
-Definition f_get_cell := {|
-  fn_return := tschar;
-  fn_callconv := cc_default;
-  fn_params := ((_grid, (tptr tschar)) :: (_x, tint) :: (_y, tint) :: nil);
-  fn_vars := nil;
-  fn_temps := ((_t'1, tschar) :: nil);
-  fn_body :=
-(Ssequence
-  (Sset _t'1
-    (Ederef
-      (Ebinop Oadd (Etempvar _grid (tptr tschar))
-        (Ebinop Oadd
-          (Ebinop Omul (Etempvar _y tint) (Econst_int (Int.repr 20) tint)
-            tint) (Etempvar _x tint) tint) (tptr tschar)) tschar))
-  (Sreturn (Some (Etempvar _t'1 tschar))))
 |}.
 
 Definition f_set_cell := {|
@@ -183,8 +165,8 @@ Definition f_neighbors := {|
   fn_params := ((_grid, (tptr tschar)) :: (_x, tint) :: (_y, tint) :: nil);
   fn_vars := nil;
   fn_temps := ((_count, tint) :: (_yo, tint) :: (_xo, tint) ::
-               (_t'6, tschar) :: (_t'5, tint) :: (_t'4, tint) ::
-               (_t'3, tint) :: (_t'2, tint) :: (_t'1, tint) :: nil);
+               (_t'5, tint) :: (_t'4, tint) :: (_t'3, tint) ::
+               (_t'2, tint) :: (_t'1, tint) :: (_t'6, tschar) :: nil);
   fn_body :=
 (Ssequence
   (Sset _count (Econst_int (Int.repr 0) tint))
@@ -262,12 +244,13 @@ Definition f_neighbors := {|
                       (Sset _t'5 (Econst_int (Int.repr 0) tint)))
                     (Sifthenelse (Etempvar _t'5 tint) Scontinue Sskip))
                   (Ssequence
-                    (Scall (Some _t'6)
-                      (Evar _get_cell (Tfunction
-                                        ((tptr tschar) :: tint :: tint ::
-                                         nil) tschar cc_default))
-                      ((Etempvar _grid (tptr tschar)) ::
-                       (Etempvar _xo tint) :: (Etempvar _yo tint) :: nil))
+                    (Sset _t'6
+                      (Ederef
+                        (Ebinop Oadd (Etempvar _grid (tptr tschar))
+                          (Ebinop Oadd
+                            (Ebinop Omul (Etempvar _yo tint)
+                              (Econst_int (Int.repr 20) tint) tint)
+                            (Etempvar _xo tint) tint) (tptr tschar)) tschar))
                     (Sifthenelse (Ebinop Oeq (Etempvar _t'6 tschar)
                                    (Econst_int (Int.repr 42) tint) tint)
                       (Sset _count
@@ -288,8 +271,8 @@ Definition f_world_step := {|
   fn_callconv := cc_default;
   fn_params := ((_old, (tptr tschar)) :: (_new, (tptr tschar)) :: nil);
   fn_vars := nil;
-  fn_temps := ((_y, tint) :: (_x, tint) :: (_n, tint) :: (_t'3, tschar) ::
-               (_t'2, tint) :: (_t'1, tint) :: nil);
+  fn_temps := ((_y, tint) :: (_x, tint) :: (_n, tint) :: (_t'2, tint) ::
+               (_t'1, tint) :: (_t'3, tschar) :: nil);
   fn_body :=
 (Ssequence
   (Sset _y (Econst_int (Int.repr 0) tint))
@@ -317,12 +300,13 @@ Definition f_world_step := {|
                    (Etempvar _y tint) :: nil))
                 (Sset _n (Etempvar _t'1 tint)))
               (Ssequence
-                (Scall (Some _t'3)
-                  (Evar _get_cell (Tfunction
-                                    ((tptr tschar) :: tint :: tint :: nil)
-                                    tschar cc_default))
-                  ((Etempvar _old (tptr tschar)) :: (Etempvar _x tint) ::
-                   (Etempvar _y tint) :: nil))
+                (Sset _t'3
+                  (Ederef
+                    (Ebinop Oadd (Etempvar _old (tptr tschar))
+                      (Ebinop Oadd
+                        (Ebinop Omul (Etempvar _y tint)
+                          (Econst_int (Int.repr 20) tint) tint)
+                        (Etempvar _x tint) tint) (tptr tschar)) tschar))
                 (Sifthenelse (Ebinop Oeq (Etempvar _t'3 tschar)
                                (Econst_int (Int.repr 42) tint) tint)
                   (Ssequence
@@ -397,12 +381,13 @@ Definition f_print_grid := {|
                   Sskip
                   Sbreak)
                 (Ssequence
-                  (Scall (Some _t'1)
-                    (Evar _get_cell (Tfunction
-                                      ((tptr tschar) :: tint :: tint :: nil)
-                                      tschar cc_default))
-                    ((Etempvar _grid (tptr tschar)) :: (Etempvar _x tint) ::
-                     (Etempvar _y tint) :: nil))
+                  (Sset _t'1
+                    (Ederef
+                      (Ebinop Oadd (Etempvar _grid (tptr tschar))
+                        (Ebinop Oadd
+                          (Ebinop Omul (Etempvar _y tint)
+                            (Econst_int (Int.repr 20) tint) tint)
+                          (Etempvar _x tint) tint) (tptr tschar)) tschar))
                   (Scall None
                     (Evar _putchar (Tfunction (tint :: nil) tint cc_default))
                     ((Etempvar _t'1 tschar) :: nil))))
@@ -776,7 +761,6 @@ Definition global_definitions : list (ident * globdef fundef type) :=
    Gfun(External (EF_external "putchar"
                    (mksignature (AST.Xint :: nil) AST.Xint cc_default))
      (tint :: nil) tint cc_default)) ::
- (_get_cell, Gfun(Internal f_get_cell)) ::
  (_set_cell, Gfun(Internal f_set_cell)) ::
  (_init_grid, Gfun(Internal f_init_grid)) ::
  (_neighbors, Gfun(Internal f_neighbors)) ::
@@ -786,25 +770,25 @@ Definition global_definitions : list (ident * globdef fundef type) :=
 
 Definition public_idents : list ident :=
 (_main :: _print_grid :: _world_step :: _neighbors :: _init_grid ::
- _set_cell :: _get_cell :: _putchar :: _printf :: ___builtin_debug ::
- ___builtin_fmin :: ___builtin_fmax :: ___builtin_fnmsub ::
- ___builtin_fnmadd :: ___builtin_fmsub :: ___builtin_fmadd ::
- ___builtin_clsll :: ___builtin_clsl :: ___builtin_cls ::
- ___builtin_expect :: ___builtin_unreachable :: ___builtin_va_end ::
- ___builtin_va_copy :: ___builtin_va_arg :: ___builtin_va_start ::
- ___builtin_membar :: ___builtin_annot_intval :: ___builtin_annot ::
- ___builtin_sel :: ___builtin_memcpy_aligned :: ___builtin_sqrt ::
- ___builtin_fsqrt :: ___builtin_fabsf :: ___builtin_fabs ::
- ___builtin_ctzll :: ___builtin_ctzl :: ___builtin_ctz :: ___builtin_clzll ::
- ___builtin_clzl :: ___builtin_clz :: ___builtin_bswap16 ::
- ___builtin_bswap32 :: ___builtin_bswap :: ___builtin_bswap64 ::
- ___compcert_i64_umulh :: ___compcert_i64_smulh :: ___compcert_i64_sar ::
- ___compcert_i64_shr :: ___compcert_i64_shl :: ___compcert_i64_umod ::
- ___compcert_i64_smod :: ___compcert_i64_udiv :: ___compcert_i64_sdiv ::
- ___compcert_i64_utof :: ___compcert_i64_stof :: ___compcert_i64_utod ::
- ___compcert_i64_stod :: ___compcert_i64_dtou :: ___compcert_i64_dtos ::
- ___compcert_va_composite :: ___compcert_va_float64 ::
- ___compcert_va_int64 :: ___compcert_va_int32 :: nil).
+ _set_cell :: _putchar :: _printf :: ___builtin_debug :: ___builtin_fmin ::
+ ___builtin_fmax :: ___builtin_fnmsub :: ___builtin_fnmadd ::
+ ___builtin_fmsub :: ___builtin_fmadd :: ___builtin_clsll ::
+ ___builtin_clsl :: ___builtin_cls :: ___builtin_expect ::
+ ___builtin_unreachable :: ___builtin_va_end :: ___builtin_va_copy ::
+ ___builtin_va_arg :: ___builtin_va_start :: ___builtin_membar ::
+ ___builtin_annot_intval :: ___builtin_annot :: ___builtin_sel ::
+ ___builtin_memcpy_aligned :: ___builtin_sqrt :: ___builtin_fsqrt ::
+ ___builtin_fabsf :: ___builtin_fabs :: ___builtin_ctzll ::
+ ___builtin_ctzl :: ___builtin_ctz :: ___builtin_clzll :: ___builtin_clzl ::
+ ___builtin_clz :: ___builtin_bswap16 :: ___builtin_bswap32 ::
+ ___builtin_bswap :: ___builtin_bswap64 :: ___compcert_i64_umulh ::
+ ___compcert_i64_smulh :: ___compcert_i64_sar :: ___compcert_i64_shr ::
+ ___compcert_i64_shl :: ___compcert_i64_umod :: ___compcert_i64_smod ::
+ ___compcert_i64_udiv :: ___compcert_i64_sdiv :: ___compcert_i64_utof ::
+ ___compcert_i64_stof :: ___compcert_i64_utod :: ___compcert_i64_stod ::
+ ___compcert_i64_dtou :: ___compcert_i64_dtos :: ___compcert_va_composite ::
+ ___compcert_va_float64 :: ___compcert_va_int64 :: ___compcert_va_int32 ::
+ nil).
 
 Definition prog : Clight.program := 
   mkprogram composites global_definitions public_idents _main Logic.I.

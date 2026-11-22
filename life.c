@@ -9,10 +9,7 @@
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
-// requires: 0 <= x < 20 && 0 <= y < 10
-char get_cell(char *grid, int x, int y) {
-  return grid[y*COLS + x];
-}
+#define CELL(grid, x, y) grid[y*COLS + x]
 
 /*@
   PROOF verif_life.v:body_set_cell
@@ -38,7 +35,7 @@ char get_cell(char *grid, int x, int y) {
   }>
 */
 void set_cell(char *grid, int x, int y, char cell_state) {
-  grid[y*COLS + x] = cell_state;
+  CELL(grid, x, y) = cell_state;
 }
 
 /*@
@@ -88,7 +85,7 @@ void init_grid(char *grid) {
       }>
     */
     while (x < COLS) {
-      grid[y*COLS + x] = DEAD;
+      CELL(grid, x, y) = DEAD;
       x++;
     }
     y++;
@@ -101,7 +98,7 @@ int neighbors(char *grid, int x, int y) {
   for (int yo = MAX(0, y-1); yo <= MIN(ROWS-1, y+1); yo++) {
     for (int xo = MAX(0, x-1); xo <= MIN(COLS-1, x+1); xo++) {
       if (xo == x && yo == y) continue;
-      if (get_cell(grid, xo, yo) == ALIVE) count++;
+      if (CELL(grid, xo, yo) == ALIVE) count++;
     }
   }
   return count;
@@ -111,7 +108,7 @@ void world_step(char *old, char *new) {
   for (int y = 0; y < ROWS; y++) {
     for (int x = 0; x < COLS; x++) {
       int n = neighbors(old, x, y);
-      if (get_cell(old, x, y) == ALIVE) {
+      if (CELL(old, x, y) == ALIVE) {
         if (n == 2 || n == 3) {
           set_cell(new, x, y, ALIVE);
         }
@@ -131,7 +128,7 @@ void world_step(char *old, char *new) {
 void print_grid(char *grid) {
   for (int y = 0; y < ROWS; y++) {
     for (int x = 0; x < COLS; x++) {
-      putchar(get_cell(grid, x, y));
+      putchar(CELL(grid, x, y));
       // printf("%d", neighbors(grid, x, y));
     }
     printf("\n");
