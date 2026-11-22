@@ -84,8 +84,6 @@ POST [ tvoid ]
   RETURN ()
   SEP (gridrep sh rows cols (upd_grid g y x alive) p).
     
-Definition dead_grid : grid := (fun y => fun x => false).
-
 Definition init_spec : ident * funspec :=
 (* This SPEC was defined by an inline clause in life.c *)
 DECLARE _init_grid

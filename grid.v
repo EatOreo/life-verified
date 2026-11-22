@@ -296,3 +296,45 @@ Proof.
       rewrite flat_grid_indexing by lia.
       reflexivity.
 Qed.
+
+Definition dead_row : row := (fun x => false).
+
+Lemma dead_row_list_false : forall (cols : Z),
+  list_row cols dead_row = repeat false (Z.to_nat (cols)).
+Proof.
+  intros.
+  unfold list_row. unfold dead_row.
+  rewrite map_const. rewrite upto_length.
+  reflexivity.
+Qed.
+
+Definition dead_grid : grid := (fun y => dead_row).
+
+Lemma concat_repeat_repeat : forall (A : Type) (x : A) (n k : nat),
+  concat (repeat (repeat x k) n) = repeat x (n * k).
+Proof.
+  intros. 
+  induction n; simpl.
+  - reflexivity.
+  - rewrite IHn, <- repeat_app.
+  reflexivity.
+Qed.
+
+Lemma ZtoNat_mul : forall (a b : Z),
+  0 <= a -> Z.to_nat (a * b) = (Z.to_nat a * Z.to_nat b)%nat.
+Proof.
+  intros a b Ha; destruct (Z_le_gt_dec 0 b) as [Hb|Hb]; [apply Z2Nat.inj_mul; lia|].
+  lia.
+Qed.
+
+Lemma dead_grid_flat_list_false : forall (rows cols : Z),
+  0 <= rows ->
+  concat (list_grid rows cols dead_grid) = repeat false (Z.to_nat (rows*cols)).
+Proof.
+  intros rows cols Hrows.
+  unfold list_grid. unfold dead_grid.
+  rewrite map_const. rewrite upto_length.
+  rewrite map_repeat. rewrite dead_row_list_false.
+  rewrite concat_repeat_repeat.
+  f_equal. lia.
+Qed.
