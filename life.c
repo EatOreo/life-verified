@@ -41,7 +41,6 @@ void set_cell(char *grid, int x, int y, char cell_state) {
 /*@
   PROOF verif_life.v:body_init
   SPEC life_spec.v:init_spec <{
-    DECLARE _init_grid
     WITH p: val, sh: share, rows: Z, cols: Z
     PRE [ tptr tschar ]
       PROP  (writable_share sh; rows = 10; cols = 20)

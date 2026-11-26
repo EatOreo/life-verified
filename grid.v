@@ -338,3 +338,19 @@ Proof.
   rewrite concat_repeat_repeat.
   f_equal. lia.
 Qed.
+
+Definition neighbor_offset : list (Z * Z) := [
+  (-1,-1);(0,-1);(1,-1);
+  (-1, 0);       (1, 0);
+  (-1, 1);(0, 1);(1, 1)
+].
+
+Definition neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
+  fold_right
+    (fun '(xo, yo) count =>
+      count + (if Znth (x + xo) (Znth (y + yo) (list_grid rows cols g)) then 1 else 0))
+    0
+    neighbor_offset.
+
+Example ex_neighbors : neighbors 3 3 (fun y => fun x => x =? 1) 1 1 = 2.
+Proof. compute. reflexivity. Qed.
