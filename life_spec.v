@@ -96,8 +96,27 @@ POST [ tvoid ]
   PROP ()
   RETURN ()
   SEP (gridrep sh rows cols dead_grid p).
+
+
+Definition neighbors_spec : ident * funspec :=
+(* This SPEC was defined by an inline clause in life.c *)
+DECLARE _neighbors
+WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z
+PRE [ tptr tschar, tint, tint ]
+  PROP  (
+    readable_share sh;
+    rows = 10; cols = 20;
+    0 <= x < cols; 0 <= y < rows
+  )
+  PARAMS (p; Vint (Int.repr x); Vint (Int.repr y))
+  SEP (gridrep sh rows cols g p)
+POST [ tint ]
+  PROP ()
+  RETURN (Vint (Int.repr (neighbors rows cols g x y)))
+  SEP (gridrep sh rows cols g p).
+
     
-Definition Gprog := [set_cell_spec; init_spec].
+Definition Gprog := [set_cell_spec; init_spec; neighbors_spec].
 
 (* The argument list is still a placeholder: replace it with the loop's
    own variables before the proofs in this file can be closed. *)
@@ -126,3 +145,41 @@ LOCAL (
   temp _x (Vint (Int.repr x))
 )
 SEP (gridseg sh rows cols dead_grid p (Z.to_nat (y*cols + x))).
+(* The argument list is still a placeholder: replace it with the loop's
+   own variables before the proofs in this file can be closed. *)
+Definition neighbors_outer_inv (p : val) (sh : share) (rows cols : Z) (g : grid) (x y : Z) :=
+(* This INV was defined by an inline clause in life.c *)
+EX yo : Z, EX count : Z,
+PROP (
+  0 <= x < cols; 0 <= y < rows;
+  y-1 <= yo <= y+2;
+  count = alive_neighbors_n_of_9 rows cols g x y (3 * Z.to_nat (yo - (y - 1)))
+)
+LOCAL (
+  temp _grid p;
+  temp _x (Vint (Int.repr x));
+  temp _y (Vint (Int.repr y));
+  temp _yo (Vint (Int.repr yo));
+  temp _count (Vint (Int.repr count))
+)
+SEP (gridrep sh rows cols g p).
+(* The argument list is still a placeholder: replace it with the loop's
+   own variables before the proofs in this file can be closed. *)
+Definition neighbors_inner_inv(p : val) (sh : share) (rows cols : Z) (g : grid) (x y yo count : Z) :=
+(* This INV was defined by an inline clause in life.c *)
+EX xo : Z,
+PROP (
+  0 <= x < cols; 0 <= y < rows;
+  y-1 <= yo <= y+2;
+  x-1 <= xo <= x+2;
+  count = alive_neighbors_n_of_9 rows cols g x y (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1)))
+)
+LOCAL (
+  temp _grid p;
+  temp _x (Vint (Int.repr x));
+  temp _y (Vint (Int.repr y));
+  temp _xo (Vint (Int.repr xo));
+  temp _yo (Vint (Int.repr yo));
+  temp _count (Vint (Int.repr count))
+)
+SEP (gridrep sh rows cols g p).

@@ -92,13 +92,76 @@ void init_grid(char *grid) {
   // memset(grid, DEAD, ROWS*COLS);
 }
 
+/*@
+  PROOF verif_life.v:body_neighbors
+  SPEC life_spec.v:neighbors_spec <{
+    WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z
+    PRE [ tptr tschar, tint, tint ]
+      PROP  (
+        readable_share sh;
+        rows = 10; cols = 20;
+        0 <= x < cols; 0 <= y < rows
+      )
+      PARAMS (p; Vint (Int.repr x); Vint (Int.repr y))
+      SEP (gridrep sh rows cols g p)
+    POST [ tint ]
+      PROP ()
+      RETURN (Vint (Int.repr (neighbors rows cols g x y)))
+      SEP (gridrep sh rows cols g p)
+  }>
+*/
 int neighbors(char *grid, int x, int y) {
   int count = 0;
-  for (int yo = MAX(0, y-1); yo <= MIN(ROWS-1, y+1); yo++) {
-    for (int xo = MAX(0, x-1); xo <= MIN(COLS-1, x+1); xo++) {
-      if (xo == x && yo == y) continue;
-      if (CELL(grid, xo, yo) == ALIVE) count++;
+  int yo = y-1;
+  /*@
+    INV life_spec.v:neighbors_outer_inv <{
+      EX yo : Z, EX count : Z,
+      PROP (
+        0 <= x < cols; 0 <= y < rows;
+        y-1 <= yo <= y+2;
+        count = alive_neighbors_n_of_9 rows cols g x y (3 * Z.to_nat (yo - (y - 1)))
+      )
+      LOCAL (
+        temp _grid p;
+        temp _x (Vint (Int.repr x));
+        temp _y (Vint (Int.repr y));
+        temp _yo (Vint (Int.repr yo));
+        temp _count (Vint (Int.repr count))
+      )
+      SEP (gridrep sh rows cols g p)
+    }>
+  */
+  while (yo <= y+1) {
+    if (yo >= 0 && yo < ROWS) {
+      int xo = x-1; 
+      /*@
+        INV life_spec.v:neighbors_inner_inv <{
+          EX xo : Z,
+          PROP (
+            0 <= x < cols; 0 <= y < rows;
+            y-1 <= yo <= y+2;
+            x-1 <= xo <= x+2;
+            count = alive_neighbors_n_of_9 rows cols g x y (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1)))
+          )
+          LOCAL (
+            temp _grid p;
+            temp _x (Vint (Int.repr x));
+            temp _y (Vint (Int.repr y));
+            temp _xo (Vint (Int.repr xo));
+            temp _yo (Vint (Int.repr yo));
+            temp _count (Vint (Int.repr count))
+          )
+          SEP (gridrep sh rows cols g p)
+        }>
+      */
+      while (xo <= x+1) {
+        if (xo >= 0 && xo < COLS && !(xo == x && yo == y)) {
+          if (CELL(grid, xo, yo) == ALIVE) count++;
+        }
+        xo++;
+      }
     }
+    yo++;
   }
   return count;
 }

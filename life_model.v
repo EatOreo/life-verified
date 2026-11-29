@@ -99,7 +99,6 @@ Definition _t'2 : ident := 129%positive.
 Definition _t'3 : ident := 130%positive.
 Definition _t'4 : ident := 131%positive.
 Definition _t'5 : ident := 132%positive.
-Definition _t'6 : ident := 133%positive.
 
 Definition v___stringlit_1 := {|
   gvar_info := (tarray tschar 2);
@@ -165,105 +164,87 @@ Definition f_neighbors := {|
   fn_params := ((_grid, (tptr tschar)) :: (_x, tint) :: (_y, tint) :: nil);
   fn_vars := nil;
   fn_temps := ((_count, tint) :: (_yo, tint) :: (_xo, tint) ::
-               (_t'5, tint) :: (_t'4, tint) :: (_t'3, tint) ::
-               (_t'2, tint) :: (_t'1, tint) :: (_t'6, tschar) :: nil);
+               (_t'4, tint) :: (_t'3, tint) :: (_t'2, tint) ::
+               (_t'1, tint) :: (_t'5, tschar) :: nil);
   fn_body :=
 (Ssequence
   (Sset _count (Econst_int (Int.repr 0) tint))
   (Ssequence
+    (Sset _yo
+      (Ebinop Osub (Etempvar _y tint) (Econst_int (Int.repr 1) tint) tint))
     (Ssequence
-      (Ssequence
-        (Sifthenelse (Ebinop Ogt (Econst_int (Int.repr 0) tint)
-                       (Ebinop Osub (Etempvar _y tint)
-                         (Econst_int (Int.repr 1) tint) tint) tint)
-          (Sset _t'1 (Ecast (Econst_int (Int.repr 0) tint) tint))
-          (Sset _t'1
-            (Ecast
-              (Ebinop Osub (Etempvar _y tint) (Econst_int (Int.repr 1) tint)
-                tint) tint)))
-        (Sset _yo (Etempvar _t'1 tint)))
-      (Sloop
+      (Swhile
+        (Ebinop Ole (Etempvar _yo tint)
+          (Ebinop Oadd (Etempvar _y tint) (Econst_int (Int.repr 1) tint)
+            tint) tint)
         (Ssequence
           (Ssequence
-            (Sifthenelse (Ebinop Olt
-                           (Ebinop Osub (Econst_int (Int.repr 10) tint)
-                             (Econst_int (Int.repr 1) tint) tint)
-                           (Ebinop Oadd (Etempvar _y tint)
-                             (Econst_int (Int.repr 1) tint) tint) tint)
-              (Sset _t'2
+            (Sifthenelse (Ebinop Oge (Etempvar _yo tint)
+                           (Econst_int (Int.repr 0) tint) tint)
+              (Sset _t'4
                 (Ecast
-                  (Ebinop Osub (Econst_int (Int.repr 10) tint)
-                    (Econst_int (Int.repr 1) tint) tint) tint))
-              (Sset _t'2
-                (Ecast
-                  (Ebinop Oadd (Etempvar _y tint)
-                    (Econst_int (Int.repr 1) tint) tint) tint)))
-            (Sifthenelse (Ebinop Ole (Etempvar _yo tint) (Etempvar _t'2 tint)
-                           tint)
-              Sskip
-              Sbreak))
-          (Ssequence
-            (Ssequence
-              (Sifthenelse (Ebinop Ogt (Econst_int (Int.repr 0) tint)
-                             (Ebinop Osub (Etempvar _x tint)
-                               (Econst_int (Int.repr 1) tint) tint) tint)
-                (Sset _t'3 (Ecast (Econst_int (Int.repr 0) tint) tint))
-                (Sset _t'3
-                  (Ecast
-                    (Ebinop Osub (Etempvar _x tint)
-                      (Econst_int (Int.repr 1) tint) tint) tint)))
-              (Sset _xo (Etempvar _t'3 tint)))
-            (Sloop
+                  (Ebinop Olt (Etempvar _yo tint)
+                    (Econst_int (Int.repr 10) tint) tint) tbool))
+              (Sset _t'4 (Econst_int (Int.repr 0) tint)))
+            (Sifthenelse (Etempvar _t'4 tint)
               (Ssequence
-                (Ssequence
-                  (Sifthenelse (Ebinop Olt
-                                 (Ebinop Osub (Econst_int (Int.repr 20) tint)
-                                   (Econst_int (Int.repr 1) tint) tint)
-                                 (Ebinop Oadd (Etempvar _x tint)
-                                   (Econst_int (Int.repr 1) tint) tint) tint)
-                    (Sset _t'4
-                      (Ecast
-                        (Ebinop Osub (Econst_int (Int.repr 20) tint)
-                          (Econst_int (Int.repr 1) tint) tint) tint))
-                    (Sset _t'4
-                      (Ecast
-                        (Ebinop Oadd (Etempvar _x tint)
-                          (Econst_int (Int.repr 1) tint) tint) tint)))
-                  (Sifthenelse (Ebinop Ole (Etempvar _xo tint)
-                                 (Etempvar _t'4 tint) tint)
-                    Sskip
-                    Sbreak))
-                (Ssequence
+                (Sset _xo
+                  (Ebinop Osub (Etempvar _x tint)
+                    (Econst_int (Int.repr 1) tint) tint))
+                (Swhile
+                  (Ebinop Ole (Etempvar _xo tint)
+                    (Ebinop Oadd (Etempvar _x tint)
+                      (Econst_int (Int.repr 1) tint) tint) tint)
                   (Ssequence
-                    (Sifthenelse (Ebinop Oeq (Etempvar _xo tint)
-                                   (Etempvar _x tint) tint)
-                      (Sset _t'5
-                        (Ecast
-                          (Ebinop Oeq (Etempvar _yo tint) (Etempvar _y tint)
-                            tint) tbool))
-                      (Sset _t'5 (Econst_int (Int.repr 0) tint)))
-                    (Sifthenelse (Etempvar _t'5 tint) Scontinue Sskip))
-                  (Ssequence
-                    (Sset _t'6
-                      (Ederef
-                        (Ebinop Oadd (Etempvar _grid (tptr tschar))
-                          (Ebinop Oadd
-                            (Ebinop Omul (Etempvar _yo tint)
-                              (Econst_int (Int.repr 20) tint) tint)
-                            (Etempvar _xo tint) tint) (tptr tschar)) tschar))
-                    (Sifthenelse (Ebinop Oeq (Etempvar _t'6 tschar)
-                                   (Econst_int (Int.repr 42) tint) tint)
-                      (Sset _count
-                        (Ebinop Oadd (Etempvar _count tint)
-                          (Econst_int (Int.repr 1) tint) tint))
-                      Sskip))))
-              (Sset _xo
-                (Ebinop Oadd (Etempvar _xo tint)
-                  (Econst_int (Int.repr 1) tint) tint)))))
-        (Sset _yo
-          (Ebinop Oadd (Etempvar _yo tint) (Econst_int (Int.repr 1) tint)
-            tint))))
-    (Sreturn (Some (Etempvar _count tint)))))
+                    (Ssequence
+                      (Ssequence
+                        (Sifthenelse (Ebinop Oge (Etempvar _xo tint)
+                                       (Econst_int (Int.repr 0) tint) tint)
+                          (Sset _t'1
+                            (Ecast
+                              (Ebinop Olt (Etempvar _xo tint)
+                                (Econst_int (Int.repr 20) tint) tint) tbool))
+                          (Sset _t'1 (Econst_int (Int.repr 0) tint)))
+                        (Sifthenelse (Etempvar _t'1 tint)
+                          (Ssequence
+                            (Sifthenelse (Ebinop Oeq (Etempvar _xo tint)
+                                           (Etempvar _x tint) tint)
+                              (Sset _t'3
+                                (Ecast
+                                  (Ebinop Oeq (Etempvar _yo tint)
+                                    (Etempvar _y tint) tint) tbool))
+                              (Sset _t'3 (Econst_int (Int.repr 0) tint)))
+                            (Sset _t'2
+                              (Ecast
+                                (Eunop Onotbool (Etempvar _t'3 tint) tint)
+                                tbool)))
+                          (Sset _t'2 (Econst_int (Int.repr 0) tint))))
+                      (Sifthenelse (Etempvar _t'2 tint)
+                        (Ssequence
+                          (Sset _t'5
+                            (Ederef
+                              (Ebinop Oadd (Etempvar _grid (tptr tschar))
+                                (Ebinop Oadd
+                                  (Ebinop Omul (Etempvar _yo tint)
+                                    (Econst_int (Int.repr 20) tint) tint)
+                                  (Etempvar _xo tint) tint) (tptr tschar))
+                              tschar))
+                          (Sifthenelse (Ebinop Oeq (Etempvar _t'5 tschar)
+                                         (Econst_int (Int.repr 42) tint)
+                                         tint)
+                            (Sset _count
+                              (Ebinop Oadd (Etempvar _count tint)
+                                (Econst_int (Int.repr 1) tint) tint))
+                            Sskip))
+                        Sskip))
+                    (Sset _xo
+                      (Ebinop Oadd (Etempvar _xo tint)
+                        (Econst_int (Int.repr 1) tint) tint)))))
+              Sskip))
+          (Sset _yo
+            (Ebinop Oadd (Etempvar _yo tint) (Econst_int (Int.repr 1) tint)
+              tint))))
+      (Sreturn (Some (Etempvar _count tint))))))
 |}.
 
 Definition f_world_step := {|

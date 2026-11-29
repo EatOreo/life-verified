@@ -339,18 +339,141 @@ Proof.
   f_equal. lia.
 Qed.
 
-Definition neighbor_offset : list (Z * Z) := [
+
+(* is (x,y) inside the grid, not out of bounds? *)
+Definition in_grid (rows cols : Z) (x y : Z) : bool :=
+  andb (andb (0 <=? x) (x <? cols)) (andb (0 <=? y) (y <? rows)).
+
+Definition is_alive (rows cols : Z) (g : grid) (x y : Z) : bool :=
+  andb (in_grid rows cols x y) (g y x).
+
+Definition neighbor_offsets : list (Z * Z) := [
+  (-1,-1);(0,-1);(1,-1);
+  (-1, 0);(0, 0);(1, 0);
+  (-1, 1);(0, 1);(1, 1)
+].
+
+Definition cell_neighbors (rows cols : Z) (g : grid) (x y : Z) : list bool :=
+  map (fun p => let '(dx, dy) := p in 
+      andb (negb (andb (dx =? 0) (dy =? 0))) (is_alive rows cols g (x+dx) (y+dy))
+    )
+    neighbor_offsets.
+
+(* for the first n neighbors (out of 9) how many are alive? *)
+Fixpoint alive_neighbors_n_of_9 (rows cols : Z) (g : grid) (x y : Z) (n : nat) : Z :=
+  match n with O => 0 
+  | S k => 
+    alive_neighbors_n_of_9 rows cols g x y k
+    + if (nth k (cell_neighbors rows cols g x y) false) then 1 else 0
+  end.
+
+Definition neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
+  alive_neighbors_n_of_9 rows cols g x y 9.
+
+Example ex_neighbors : neighbors 3 3 (fun y => fun x => x =? 1) 1 1 = 2.
+Proof. compute. reflexivity. Qed.
+
+
+Definition neighbor_offsets_check : list (Z * Z) := [
   (-1,-1);(0,-1);(1,-1);
   (-1, 0);       (1, 0);
   (-1, 1);(0, 1);(1, 1)
 ].
 
-Definition neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
+
+(* another implementation of the neighbors computation to check correctness *)
+Definition neighbors_check (rows cols : Z) (g : grid) (x y : Z) : Z :=
   fold_right
     (fun '(xo, yo) count =>
       count + (if Znth (x + xo) (Znth (y + yo) (list_grid rows cols g)) then 1 else 0))
     0
-    neighbor_offset.
+    neighbor_offsets_check.
 
-Example ex_neighbors : neighbors 3 3 (fun y => fun x => x =? 1) 1 1 = 2.
-Proof. compute. reflexivity. Qed.
+(* AI generated proof below *)
+Theorem neighbors_check_same: forall (rows cols : Z) (g : grid) (x y : Z),
+  neighbors rows cols g x y = neighbors_check rows cols g x y.
+Proof.
+  intros rows cols g x y.
+  (* every cell of the 3x3 window: the C loop's alive test agrees with the
+     model's list_grid lookup, also outside the grid *)
+  assert (Hcell : forall xo yo : Z,
+            is_alive rows cols g xo yo = Znth xo (Znth yo (list_grid rows cols g))).
+  { intros xo yo.
+    assert (Hiff : forall a b : Z, in_grid rows cols a b = true <->
+                                0 <= a < cols /\ 0 <= b < rows).
+    { intros a b. unfold in_grid. repeat rewrite andb_true_iff.
+      repeat rewrite Z.leb_le. repeat rewrite Z.ltb_lt. tauto. }
+    assert (HZn : forall (i : Z) (r : list bool), i < 0 -> Znth i r = false).
+    { intros i r Hi. unfold Znth. destruct (Z_lt_dec i 0); auto. lia. }
+    assert (HZnL : forall (i : Z) (l : list (list bool)), i < 0 -> Znth i l = nil).
+    { intros i l Hi. unfold Znth. destruct (Z_lt_dec i 0); auto. lia. }
+    assert (HZnBig : forall (i : Z) (r : list bool), Zlength r <= i -> Znth i r = false).
+    { intros i r Hi. unfold Znth. destruct (Z_lt_dec i 0); auto.
+      apply nth_overflow. apply Nat2Z.inj_le. rewrite Z2Nat.id by lia.
+      rewrite <- Zlength_correct. lia. }
+    assert (HZnBigL : forall (i : Z) (l : list (list bool)), Zlength l <= i -> Znth i l = nil).
+    { intros i l Hi. unfold Znth. destruct (Z_lt_dec i 0); auto.
+      apply nth_overflow. apply Nat2Z.inj_le. rewrite Z2Nat.id by lia.
+      rewrite <- Zlength_correct. lia. }
+    assert (HZnNil : forall i : Z, Znth i (nil : list bool) = false).
+    { intros i. unfold Znth. destruct (Z_lt_dec i 0); auto.
+      destruct (Z.to_nat i); reflexivity. }
+    assert (HZnNilL : forall i : Z, Znth i (nil : list (list bool)) = nil).
+    { intros i. unfold Znth. destruct (Z_lt_dec i 0); auto.
+      destruct (Z.to_nat i); reflexivity. }
+    unfold is_alive.
+    destruct (in_grid rows cols xo yo) eqn:E.
+    - apply Hiff in E. destruct E as [Hx Hy]. cbn.
+      symmetry. eapply list_grid_indexing; eauto.
+    - cbn.
+      assert (Hn : ~(0 <= xo < cols /\ 0 <= yo < rows)).
+      { intro HP. apply Hiff in HP. rewrite E in HP. discriminate. }
+      destruct (Z_lt_ge_dec yo 0) as [Hy | Hy].
+      + rewrite HZnL by lia. symmetry. apply HZnNil.
+      + apply Z.ge_le in Hy.
+        destruct (Z_lt_ge_dec yo rows) as [Hy' | Hy'].
+        * rewrite znth_row by lia.
+          destruct (Z_lt_ge_dec xo 0) as [Hx | Hx].
+          -- symmetry. apply HZn. lia.
+          -- apply Z.ge_le in Hx.
+             assert (Hd : xo < 0 \/ cols <= xo \/ yo < 0 \/ rows <= yo) by lia.
+             assert (Hcx : cols <= xo) by lia.
+             destruct (Z_lt_ge_dec 0 cols) as [Hcols | Hcols].
+             ++ assert (Hlen : Zlength (list_row cols (g yo)) = cols).
+                { rewrite Zlength_correct, list_row_len.
+                  assert (H2 : Z.of_nat (Z.to_nat cols) = cols) by (apply Z2Nat.id; lia).
+                  rewrite H2. reflexivity. }
+                symmetry. apply HZnBig. lia.
+             ++ apply Z.ge_le in Hcols.
+                assert (Hr : list_row cols (g yo) = nil).
+                { destruct cols.
+                  - reflexivity.
+                  - exfalso. lia.
+                  - reflexivity. }
+                rewrite Hr. symmetry. apply HZnNil.
+        * apply Z.ge_le in Hy'.
+          destruct (Z_lt_ge_dec 0 rows) as [Hrows | Hrows].
+          -- assert (Hlen : Zlength (list_grid rows cols g) = rows).
+             { unfold list_grid. do 2 rewrite Zlength_map. rewrite Zlength_upto.
+               assert (H2 : Z.of_nat (Z.to_nat rows) = rows) by (apply Z2Nat.id; lia).
+               rewrite H2. reflexivity. }
+             rewrite (HZnBigL yo (list_grid rows cols g)) by lia.
+             symmetry. apply HZnNil.
+          -- apply Z.ge_le in Hrows.
+             assert (Hg : list_grid rows cols g = nil).
+             { destruct rows.
+               - reflexivity.
+               - exfalso. lia.
+               - reflexivity. }
+             rewrite Hg. symmetry. rewrite HZnNilL. apply HZnNil. }
+  (* the C loop visits the 3x3 window row major, skipping the centre, which is
+     exactly the 8 offsets that neighbors_check folds over *)
+  unfold neighbors.
+  cbn.
+  unfold cell_neighbors, neighbor_offsets.
+  cbn.
+  unfold neighbors_check, neighbor_offsets_check.
+  cbn.
+  rewrite !Hcell.
+  ring.
+Qed.

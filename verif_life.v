@@ -81,3 +81,63 @@ Proof.
       - forward. assert (y = 10) by lia.
         entailer!. apply gridseg_complete; lia.
 Qed.
+
+Lemma body_neighbors: semax_body Vprog Gprog f_neighbors neighbors_spec.
+Proof.
+  start_function.
+  forward.
+  forward.
+  forward_while (neighbors_outer_inv p sh rows cols g x y).
+  - unfold neighbors_outer_inv. Exists (y-1). Exists 0.
+    entailer!. unfold alive_neighbors_n_of_9. assert (y - 1 - (y - 1) = 0) by lia.
+    rewrite H. assert ((3 * Z.to_nat 0)%nat = O) by lia. rewrite H0. reflexivity.
+  - entailer!.
+  - forward_if (temp _t'4 (Vint (Int.repr (if (0 <=? yo) then (if (yo <? 10) then 1 else 0) else 0)))).
+    + forward. entailer!. unfold bool2val. do 2 f_equal. unfold zlt.
+      destruct (0 <=? yo) eqn:yoge.
+      * destruct (yo <? 10) eqn:yole.
+        -- apply Z.ltb_lt in yole.
+          destruct (Z_lt_dec yo 10); [reflexivity | lia].
+        -- apply Z.ltb_nlt in yole.
+          destruct (Z_lt_dec yo 10); [contradiction | reflexivity].
+      * exfalso. lia.
+    + forward. entailer!.
+      destruct (0 <=? yo) eqn:yoge.
+      * exfalso. lia.
+      * reflexivity.
+    + forward_if True.
+      * forward.
+        forward_while (neighbors_inner_inv p sh rows cols g x y yo count).
+        -- unfold neighbors_inner_inv. Exists (x-1). entailer!. f_equal. lia.
+        -- entailer!.
+        -- forward_if (temp _t'1 (Vint (Int.repr (if (0 <=? xo) then (if (xo <? 20) then 1 else 0) else 0)))).
+          ++ forward. entailer!.
+            unfold bool2val. do 2 f_equal. unfold zlt.
+            destruct (0 <=? xo) eqn:xoge.
+            ** destruct (yo <? 20) eqn:xole.
+              --- apply Z.ltb_lt in xole.
+                destruct (Z_lt_dec xo 20).
+                +++ simpl. assert (xo <? 20 = true) by lia. rewrite H. reflexivity.
+                +++ simpl. assert (xo <? 20 = false) by lia. rewrite H. reflexivity.
+              --- exfalso. lia.
+            ** exfalso. lia.
+          ++ forward. entailer!. 
+            destruct (0 <=? xo) eqn:xoge.
+            ** exfalso. lia.
+            ** reflexivity.
+          ++ forward_if True.
+            ** forward_if (temp _t'3 (Vint (Int.repr (if (xo =? x) then (if (yo =? y) then 1 else 0) else 0)))).
+              --- forward. entailer!. unfold bool2val. do 2 f_equal. rewrite Z.eqb_refl.
+                destruct (Int.eq (Int.repr yo) (Int.repr y)) eqn:yyo.
+                +++ apply int_eq_e in yyo. apply repr_inj_unsigned in yyo; try rep_lia.
+                  *** replace (yo =? y) with true by lia. simpl. reflexivity.
+                  *** destruct (0 <=? yo) eqn:yoge.
+                    ---- rep_lia.
+                    ---- exfalso. lia.
+                +++ apply int_eq_false_e in yyo. apply repr_neq_e in yyo; try rep_lia.
+                  replace (yo =? y) with false by lia. simpl. reflexivity.
+              --- forward. entailer!. replace (xo =? x) with false; try reflexivity; try lia.
+              --- forward. entailer!.
+            ** forward.
+              entailer!.
+            **
