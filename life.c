@@ -12,33 +12,6 @@
 #define CELL(grid, x, y) grid[y*COLS + x]
 
 /*@
-  PROOF verif_life.v:body_set_cell
-  SPEC life_spec.v:set_cell_spec <{
-    DECLARE _set_cell
-    WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, alive: bool
-    PRE [ tptr tschar, tint, tint, tschar ]
-      PROP  (
-        writable_share sh;
-        rows = 10; cols = 20;
-        0 <= x < cols; 0 <= y < rows
-      )
-      PARAMS (
-        p; Vint (Int.repr x);
-        Vint (Int.repr y);
-        Vint (Int.repr (alive_to_Z alive))
-      )
-      SEP (gridrep sh rows cols g p)
-    POST [ tvoid ]
-      PROP ()
-      RETURN ()
-      SEP (gridrep sh rows cols (upd_grid g y x alive) p)
-  }>
-*/
-void set_cell(char *grid, int x, int y, char cell_state) {
-  CELL(grid, x, y) = cell_state;
-}
-
-/*@
   PROOF verif_life.v:body_init
   SPEC life_spec.v:init_spec <{
     WITH p: val, sh: share, rows: Z, cols: Z
@@ -265,6 +238,33 @@ void world_step(char *old, char *new) {
     }
     y++;
   }
+}
+
+/*@
+  PROOF verif_life.v:body_set_cell
+  SPEC life_spec.v:set_cell_spec <{
+    DECLARE _set_cell
+    WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, alive: bool
+    PRE [ tptr tschar, tint, tint, tschar ]
+      PROP  (
+        writable_share sh;
+        rows = 10; cols = 20;
+        0 <= x < cols; 0 <= y < rows
+      )
+      PARAMS (
+        p; Vint (Int.repr x);
+        Vint (Int.repr y);
+        Vint (Int.repr (alive_to_Z alive))
+      )
+      SEP (gridrep sh rows cols g p)
+    POST [ tvoid ]
+      PROP ()
+      RETURN ()
+      SEP (gridrep sh rows cols (upd_grid g y x alive) p)
+  }>
+*/
+void set_cell(char *grid, int x, int y, char cell_state) {
+  CELL(grid, x, y) = cell_state;
 }
 
 void print_grid(char *grid) {

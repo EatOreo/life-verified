@@ -107,23 +107,6 @@ Definition v___stringlit_1 := {|
   gvar_volatile := false
 |}.
 
-Definition f_set_cell := {|
-  fn_return := tvoid;
-  fn_callconv := cc_default;
-  fn_params := ((_grid, (tptr tschar)) :: (_x, tint) :: (_y, tint) ::
-                (_cell_state, tschar) :: nil);
-  fn_vars := nil;
-  fn_temps := nil;
-  fn_body :=
-(Sassign
-  (Ederef
-    (Ebinop Oadd (Etempvar _grid (tptr tschar))
-      (Ebinop Oadd
-        (Ebinop Omul (Etempvar _y tint) (Econst_int (Int.repr 20) tint) tint)
-        (Etempvar _x tint) tint) (tptr tschar)) tschar)
-  (Etempvar _cell_state tschar))
-|}.
-
 Definition f_init_grid := {|
   fn_return := tvoid;
   fn_callconv := cc_default;
@@ -334,6 +317,23 @@ Definition f_world_step := {|
         (Sset _y
           (Ebinop Oadd (Etempvar _y tint) (Econst_int (Int.repr 1) tint)
             tint))))))
+|}.
+
+Definition f_set_cell := {|
+  fn_return := tvoid;
+  fn_callconv := cc_default;
+  fn_params := ((_grid, (tptr tschar)) :: (_x, tint) :: (_y, tint) ::
+                (_cell_state, tschar) :: nil);
+  fn_vars := nil;
+  fn_temps := nil;
+  fn_body :=
+(Sassign
+  (Ederef
+    (Ebinop Oadd (Etempvar _grid (tptr tschar))
+      (Ebinop Oadd
+        (Ebinop Omul (Etempvar _y tint) (Econst_int (Int.repr 20) tint) tint)
+        (Etempvar _x tint) tint) (tptr tschar)) tschar)
+  (Etempvar _cell_state tschar))
 |}.
 
 Definition f_print_grid := {|
@@ -742,16 +742,16 @@ Definition global_definitions : list (ident * globdef fundef type) :=
    Gfun(External (EF_external "putchar"
                    (mksignature (AST.Xint :: nil) AST.Xint cc_default))
      (tint :: nil) tint cc_default)) ::
- (_set_cell, Gfun(Internal f_set_cell)) ::
  (_init_grid, Gfun(Internal f_init_grid)) ::
  (_neighbors, Gfun(Internal f_neighbors)) ::
  (_world_step, Gfun(Internal f_world_step)) ::
+ (_set_cell, Gfun(Internal f_set_cell)) ::
  (_print_grid, Gfun(Internal f_print_grid)) ::
  (_main, Gfun(Internal f_main)) :: nil).
 
 Definition public_idents : list ident :=
-(_main :: _print_grid :: _world_step :: _neighbors :: _init_grid ::
- _set_cell :: _putchar :: _printf :: ___builtin_debug :: ___builtin_fmin ::
+(_main :: _print_grid :: _set_cell :: _world_step :: _neighbors ::
+ _init_grid :: _putchar :: _printf :: ___builtin_debug :: ___builtin_fmin ::
  ___builtin_fmax :: ___builtin_fnmsub :: ___builtin_fnmadd ::
  ___builtin_fmsub :: ___builtin_fmadd :: ___builtin_clsll ::
  ___builtin_clsl :: ___builtin_cls :: ___builtin_expect ::
