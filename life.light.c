@@ -20,18 +20,13 @@ extern unsigned long long __compcert_i64_umulh(unsigned long long, unsigned long
 extern void __builtin_debug(int, ...);
 extern int printf(signed char *, ...);
 extern int putchar(int);
-void set_cell(signed char *, int, int, signed char);
 void init_grid(signed char *);
 int neighbors(signed char *, int, int);
 void world_step(signed char *, signed char *);
+void set_cell(signed char *, int, int, signed char);
 void print_grid(signed char *);
 int main(void);
 signed char const __stringlit_1[2] = "\012";
-
-void set_cell(signed char *grid, int x, int y, signed char cell_state)
-{
-  *(grid + (y * 20 + x)) = cell_state;
-}
 
 void init_grid(signed char *grid)
 {
@@ -116,12 +111,12 @@ void world_step(signed char *old, signed char *new)
   register int $77;
   register int $76;
   y = 0;
-  for (; 1; y = y + 1) {
+  while (1) {
     if (! (y < 10)) {
       break;
     }
     x = 0;
-    for (; 1; x = x + 1) {
+    while (1) {
       if (! (x < 20)) {
         break;
       }
@@ -134,19 +129,26 @@ void world_step(signed char *old, signed char *new)
           $77 = (_Bool) (n == 3);
         }
         if ($77) {
-          set_cell(new, x, y, 42);
+          *(new + (y * 20 + x)) = 42;
         } else {
-          set_cell(new, x, y, 46);
+          *(new + (y * 20 + x)) = 46;
         }
       } else {
         if (n == 3) {
-          set_cell(new, x, y, 42);
+          *(new + (y * 20 + x)) = 42;
         } else {
-          set_cell(new, x, y, 46);
+          *(new + (y * 20 + x)) = 46;
         }
       }
+      x = x + 1;
     }
+    y = y + 1;
   }
+}
+
+void set_cell(signed char *grid, int x, int y, signed char cell_state)
+{
+  *(grid + (y * 20 + x)) = cell_state;
 }
 
 void print_grid(signed char *grid)

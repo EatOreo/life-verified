@@ -1,12 +1,25 @@
 <!doctype html>
 <title>Verified Life</title>
-<style>body { text-align: center; }</style>
+<style>
+  body { max-width: 1100px; margin: 8px auto; padding: 0 8px; }
+  .src { counter-reset: line; }
+  .src > span { counter-increment: line; }
+  .src > span::before { content: counter(line); display: inline-block; width: 3ch; margin-right: 2ch; text-align: right; color: #999; }
+  .src .k { color: #a020a0; }
+  .src .a { color: #c60; }
+  .src .c { color: #080; }
+</style>
 <h1> Life in Verified C</h1>
 <canvas id="c" width="600" height="300"></canvas>
 <pre id="ascii" style="display: inline-block; vertical-align: top; margin: 0 0 0 20px;"></pre><br>
 <button id="step">step</button>
 <script type="module">
-  // emcc life.c -O2 --no-entry -sSTANDALONE_WASM -sEXPORTED_FUNCTIONS=_init_grid,_set_cell,_world_step,_malloc -o web/life.wasm && cp life.c web/
+  const hl = line => line.replace(/(<[^>]*>)|(\(\*.*?\*\))|(#define|\b(?:int|char|void|while|if|else|return)\b)|\b(?:PROOF|SPEC|INV|DECLARE|WITH|PRE|POST|PROP|PARAMS|LOCAL|RETURN|SEP|EX|forall)\b/g,
+    (m, tag, com, kw) => tag ? m : `<span class="${com ? "c" : kw ? "k" : "a"}">${m}</span>`);
+  for (const src of document.querySelectorAll(".src"))
+    src.innerHTML = src.innerHTML.replace(/\n$/, "").split("\n").map(line => `<span>${hl(line)}</span>`).join("\n");
+
+  // emcc life.c -O2 --no-entry -sSTANDALONE_WASM -sEXPORTED_FUNCTIONS=_init_grid,_set_cell,_world_step,_malloc -o docs/life.wasm
   const { instance } = await WebAssembly.instantiateStreaming(fetch("life.wasm"));
   const c = instance.exports;
   c._initialize();
@@ -51,16 +64,32 @@
 </script>
 
 <hr>
-<pre style="display: inline-block; text-align: left;">
+
+<p style="text-align: left;">
+  <a href="https://github.com/EatOreo/life-verified"> source code </a>
+  |
+  <a href="https://git.marfavi.com/code2rocq/crocq"> Crocq extension </a>
+  <br>
+  The novel thing about this C implementation of Conway's Game of Life is that it is formally verified to be correct in the Rocq theorem prover by using the <a href="https://vst.cs.princeton.edu/veric/">Verifiable C</a> program logic to prove the implementation against a formalization of <a href="https://en.wikipedia.org/wiki/Conway's_Game_of_Life#Rules">the rules</a>. 
+  Line 20-29 of the <a href="#world_step"><code>world_step</code></a> function snippet contains this formalization.
+  This is made as a case study for a thesis project, exploring working with the Crocq extension when creating a new verified C program where the C code, specifications, and proofs are developed incrementally in parallel.
+  The implementation is contained in <a href="https://github.com/EatOreo/life-verified/blob/main/life.c">life.c</a>, Crocq allows us to define the specifications of functions as annotations inside C comments, the proofs are in <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v">verif_life.c</a>. We have compiled the implementation to wasm and call from js into the canvas above, although the proved properties are only formally guaranteed to be preserved when using the CompCert compiler.
+</p>
+
+<h2>life.c</h2>
+<pre class="src">
 #define ROWS 10
 #define COLS 20
 #define DEAD '.'
 #define ALIVE '*'
 #define CELL(grid, x, y) grid[y*COLS + x]
+</pre>
 
+<section id="init_grid"><h3>init_grid</h3></section>
+<pre class="src">
 /*@
-  PROOF verif_life.v:body_init
-  SPEC life_spec.v:init_spec <{
+  PROOF <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v#L17">verif_life.v:body_init</a>
+  SPEC <a href="https://github.com/EatOreo/life-verified/blob/main/life_spec.v#L87">life_spec.v:init_spec</a> <{
     WITH p: val, sh: share, rows: Z, cols: Z
     PRE [ tptr tschar ]
       PROP  (writable_share sh; rows = 10; cols = 20)
@@ -83,10 +112,13 @@ void init_grid(char *grid) {
     y++;
   }
 }
+</pre>
 
+<section id="neighbors"><h3>neighbors</h3></section>
+<pre class="src">
 /*@
-  PROOF verif_life.v:body_neighbors
-  SPEC life_spec.v:neighbors_spec <{
+  PROOF <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v#L85">verif_life.v:body_neighbors</a>
+  SPEC <a href="https://github.com/EatOreo/life-verified/blob/main/life_spec.v#L101">life_spec.v:neighbors_spec</a> <{
     DECLARE _neighbors
     WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z
     PRE [ tptr tschar, tint, tint ]
@@ -120,10 +152,13 @@ int neighbors(char *grid, int x, int y) {
   }
   return count;
 }
+</pre>
 
+<section id="world_step"><h3>world_step</h3></section>
+<pre class="src">
 /*@
-  PROOF verif_life.v:body_world_step
-  SPEC life_spec.v:world_step_spec <{
+  PROOF <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v#L312">verif_life.v:body_world_step</a>
+  SPEC <a href="https://github.com/EatOreo/life-verified/blob/main/life_spec.v#L118">life_spec.v:world_step_spec</a> <{
     DECLARE _world_step
     WITH sh_old: share, sh_new: share, rows: Z, cols: Z, p_old: val, p_new: val, g_old: grid
     PRE [ tptr tschar, tptr tschar ]
