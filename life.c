@@ -171,7 +171,7 @@ int neighbors(char *grid, int x, int y) {
   PROOF verif_life.v:body_world_step
   SPEC life_spec.v:world_step_spec <{
     DECLARE _world_step
-    WITH sh_old: share, sh_new: share, rows: Z, cols: Z, p_old: val, p_new: val, g_old: grid, g_new: grid
+    WITH sh_old: share, sh_new: share, rows: Z, cols: Z, p_old: val, p_new: val, g_old: grid
     PRE [ tptr tschar, tptr tschar ]
       PROP  (
         readable_share sh_old;
@@ -184,12 +184,18 @@ int neighbors(char *grid, int x, int y) {
         data_at_ sh_new (tarray tschar (rows * cols)) p_new
       )
     POST [ tvoid ]
+      EX g_new: grid,
       PROP (
+        (* rules from https://en.wikipedia.org/wiki/Conway's_Game_of_Life#Rules *)
         forall (x y : Z), 0 <= x < cols -> 0 <= y < rows ->
-          (g_old x y = true /\ alive_neighbors rows cols g_old x y < 2 -> g_new x y = false)
-          /\ (g_old x y = true /\ (alive_neighbors rows cols g_old x y = 2 \/ alive_neighbors rows cols g_old x y = 3) -> g_new x y = true)
-          /\ (g_old x y = true /\ alive_neighbors rows cols g_old x y > 3 -> g_new x y = false)
-          /\ (g_old x y = false /\ alive_neighbors rows cols g_old x y = 3 -> g_new x y = true)
+          (* 1. Any live cell with fewer than two live neighbours dies, as if by underpopulation. *)
+          (g_old y x = true /\ alive_neighbors rows cols g_old x y < 2 -> g_new y x = false)
+          (* 2. Any live cell with two or three live neighbours lives on to the next generation. *)
+          /\ (g_old y x = true /\ (alive_neighbors rows cols g_old x y = 2 \/ alive_neighbors rows cols g_old x y = 3) -> g_new y x = true)
+          (* 3. Any live cell with more than three live neighbours dies, as if by overpopulation. *)
+          /\ (g_old y x = true /\ alive_neighbors rows cols g_old x y > 3 -> g_new y x = false)
+          (* 4. Any dead cell with exactly three live neighbours becomes a live cell, as if by reproduction. *)
+          /\ (g_old y x = false /\ alive_neighbors rows cols g_old x y = 3 -> g_new y x = true)
       )
       RETURN ()
       SEP (
@@ -199,23 +205,65 @@ int neighbors(char *grid, int x, int y) {
   }>
 */
 void world_step(char *old, char *new) {
-  for (int y = 0; y < ROWS; y++) {
-    for (int x = 0; x < COLS; x++) {
+  int y = 0;
+  /*@
+    INV life_spec.v:world_step_outer_inv <{
+      EX y : Z,
+      PROP (
+        readable_share sh_old; writable_share sh_new;
+        rows = 10; cols = 20; 0 <= y <= rows
+      )
+      LOCAL (
+        temp _old p_old;
+        temp _new p_new;
+        temp _y (Vint (Int.repr y))
+      )
+      SEP (
+        gridrep sh_old rows cols g_old p_old;
+        gridseg sh_new rows cols (next_grid rows cols g_old) p_new (Z.to_nat (y*cols))
+      )
+    }>
+  */
+  while (y < ROWS) {
+    int x = 0;
+    /*@
+      INV life_spec.v:world_step_inner_inv <{
+        EX x : Z,
+        PROP (
+          readable_share sh_old; writable_share sh_new;
+          rows = 10; cols = 20;
+          0 <= y < rows; 0 <= x <= cols
+        )
+        LOCAL (
+          temp _old p_old;
+          temp _new p_new;
+          temp _y (Vint (Int.repr y));
+          temp _x (Vint (Int.repr x))
+        )
+        SEP (
+          gridrep sh_old rows cols g_old p_old;
+          gridseg sh_new rows cols (next_grid rows cols g_old) p_new (Z.to_nat (y*cols + x))
+        )
+      }>
+    */
+    while (x < COLS) {
       int n = neighbors(old, x, y);
       if (CELL(old, x, y) == ALIVE) {
         if (n == 2 || n == 3) {
-          set_cell(new, x, y, ALIVE);
+          CELL(new, x, y) = ALIVE;
         }
         else {
-          set_cell(new, x, y, DEAD);
+          CELL(new, x, y) = DEAD;
         }
       } else if (n == 3) {
-          set_cell(new, x, y, ALIVE);
+          CELL(new, x, y) = ALIVE;
       }
       else {
-        set_cell(new, x, y, DEAD);
+        CELL(new, x, y) = DEAD;
       }
+      x++;
     }
+    y++;
   }
 }
 

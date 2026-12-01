@@ -511,3 +511,10 @@ Proof.
     (replace (a =? b) with true by lia) || (replace (a =? b) with false by lia) end;
   reflexivity.
 Qed.
+
+(* the grid after one step of the game of life *)
+Definition next_grid (rows cols : Z) (g : grid) : grid :=
+  fun y x =>
+    let n := alive_neighbors rows cols g x y in
+    if g y x then orb (n =? 2) (n =? 3) else n =? 3.
+

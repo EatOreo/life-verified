@@ -257,29 +257,24 @@ Definition f_world_step := {|
   fn_body :=
 (Ssequence
   (Sset _y (Econst_int (Int.repr 0) tint))
-  (Sloop
+  (Swhile
+    (Ebinop Olt (Etempvar _y tint) (Econst_int (Int.repr 10) tint) tint)
     (Ssequence
-      (Sifthenelse (Ebinop Olt (Etempvar _y tint)
-                     (Econst_int (Int.repr 10) tint) tint)
-        Sskip
-        Sbreak)
+      (Sset _x (Econst_int (Int.repr 0) tint))
       (Ssequence
-        (Sset _x (Econst_int (Int.repr 0) tint))
-        (Sloop
+        (Swhile
+          (Ebinop Olt (Etempvar _x tint) (Econst_int (Int.repr 20) tint)
+            tint)
           (Ssequence
-            (Sifthenelse (Ebinop Olt (Etempvar _x tint)
-                           (Econst_int (Int.repr 20) tint) tint)
-              Sskip
-              Sbreak)
             (Ssequence
-              (Ssequence
-                (Scall (Some _t'1)
-                  (Evar _neighbors (Tfunction
-                                     ((tptr tschar) :: tint :: tint :: nil)
-                                     tint cc_default))
-                  ((Etempvar _old (tptr tschar)) :: (Etempvar _x tint) ::
-                   (Etempvar _y tint) :: nil))
-                (Sset _n (Etempvar _t'1 tint)))
+              (Scall (Some _t'1)
+                (Evar _neighbors (Tfunction
+                                   ((tptr tschar) :: tint :: tint :: nil)
+                                   tint cc_default))
+                ((Etempvar _old (tptr tschar)) :: (Etempvar _x tint) ::
+                 (Etempvar _y tint) :: nil))
+              (Sset _n (Etempvar _t'1 tint)))
+            (Ssequence
               (Ssequence
                 (Sset _t'3
                   (Ederef
@@ -299,41 +294,46 @@ Definition f_world_step := {|
                           (Ebinop Oeq (Etempvar _n tint)
                             (Econst_int (Int.repr 3) tint) tint) tbool)))
                     (Sifthenelse (Etempvar _t'2 tint)
-                      (Scall None
-                        (Evar _set_cell (Tfunction
-                                          ((tptr tschar) :: tint :: tint ::
-                                           tschar :: nil) tvoid cc_default))
-                        ((Etempvar _new (tptr tschar)) ::
-                         (Etempvar _x tint) :: (Etempvar _y tint) ::
-                         (Econst_int (Int.repr 42) tint) :: nil))
-                      (Scall None
-                        (Evar _set_cell (Tfunction
-                                          ((tptr tschar) :: tint :: tint ::
-                                           tschar :: nil) tvoid cc_default))
-                        ((Etempvar _new (tptr tschar)) ::
-                         (Etempvar _x tint) :: (Etempvar _y tint) ::
-                         (Econst_int (Int.repr 46) tint) :: nil))))
+                      (Sassign
+                        (Ederef
+                          (Ebinop Oadd (Etempvar _new (tptr tschar))
+                            (Ebinop Oadd
+                              (Ebinop Omul (Etempvar _y tint)
+                                (Econst_int (Int.repr 20) tint) tint)
+                              (Etempvar _x tint) tint) (tptr tschar)) tschar)
+                        (Econst_int (Int.repr 42) tint))
+                      (Sassign
+                        (Ederef
+                          (Ebinop Oadd (Etempvar _new (tptr tschar))
+                            (Ebinop Oadd
+                              (Ebinop Omul (Etempvar _y tint)
+                                (Econst_int (Int.repr 20) tint) tint)
+                              (Etempvar _x tint) tint) (tptr tschar)) tschar)
+                        (Econst_int (Int.repr 46) tint))))
                   (Sifthenelse (Ebinop Oeq (Etempvar _n tint)
                                  (Econst_int (Int.repr 3) tint) tint)
-                    (Scall None
-                      (Evar _set_cell (Tfunction
-                                        ((tptr tschar) :: tint :: tint ::
-                                         tschar :: nil) tvoid cc_default))
-                      ((Etempvar _new (tptr tschar)) :: (Etempvar _x tint) ::
-                       (Etempvar _y tint) ::
-                       (Econst_int (Int.repr 42) tint) :: nil))
-                    (Scall None
-                      (Evar _set_cell (Tfunction
-                                        ((tptr tschar) :: tint :: tint ::
-                                         tschar :: nil) tvoid cc_default))
-                      ((Etempvar _new (tptr tschar)) :: (Etempvar _x tint) ::
-                       (Etempvar _y tint) ::
-                       (Econst_int (Int.repr 46) tint) :: nil)))))))
-          (Sset _x
-            (Ebinop Oadd (Etempvar _x tint) (Econst_int (Int.repr 1) tint)
-              tint)))))
-    (Sset _y
-      (Ebinop Oadd (Etempvar _y tint) (Econst_int (Int.repr 1) tint) tint))))
+                    (Sassign
+                      (Ederef
+                        (Ebinop Oadd (Etempvar _new (tptr tschar))
+                          (Ebinop Oadd
+                            (Ebinop Omul (Etempvar _y tint)
+                              (Econst_int (Int.repr 20) tint) tint)
+                            (Etempvar _x tint) tint) (tptr tschar)) tschar)
+                      (Econst_int (Int.repr 42) tint))
+                    (Sassign
+                      (Ederef
+                        (Ebinop Oadd (Etempvar _new (tptr tschar))
+                          (Ebinop Oadd
+                            (Ebinop Omul (Etempvar _y tint)
+                              (Econst_int (Int.repr 20) tint) tint)
+                            (Etempvar _x tint) tint) (tptr tschar)) tschar)
+                      (Econst_int (Int.repr 46) tint)))))
+              (Sset _x
+                (Ebinop Oadd (Etempvar _x tint)
+                  (Econst_int (Int.repr 1) tint) tint)))))
+        (Sset _y
+          (Ebinop Oadd (Etempvar _y tint) (Econst_int (Int.repr 1) tint)
+            tint))))))
 |}.
 
 Definition f_print_grid := {|

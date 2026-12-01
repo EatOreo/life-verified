@@ -267,7 +267,113 @@ Proof.
     unfold alive_neighbors. replace (yo - (y - 1)) with 3 by lia. reflexivity.
 Qed.
 
+Lemma Znth_flat_alive : forall rows cols (g : grid) x y,
+  0 <= x < cols -> 0 <= y < rows ->
+  Znth (y * cols + x) (map alive_to_Z (concat (list_grid rows cols g))) = alive_to_Z (g y x).
+Proof.
+  intros.
+  rewrite Znth_map by (rewrite flat_grid_Zlength; nia).
+  rewrite flat_grid_indexing; auto.
+Qed.
+
+Lemma alive_to_Z_true : forall b,
+  Int.repr (alive_to_Z b) = Int.repr 42 -> b = true.
+Proof.
+  intros [|] H; [reflexivity|].
+  unfold alive_to_Z in H. apply repr_inj_unsigned in H; rep_lia.
+Qed.
+
+Lemma alive_to_Z_false : forall b,
+  Int.repr (alive_to_Z b) <> Int.repr 42 -> b = false.
+Proof.
+  intros [|] H; [exfalso; apply H; reflexivity | reflexivity].
+Qed.
+
+Lemma gridseg_upd : forall sh rows cols (g : grid) p k rest v,
+  0 < rows -> 0 < cols -> 0 <= k < rows * cols ->
+  v = Znth k (map alive_to_Z (concat (list_grid rows cols g))) ->
+  data_at sh (tarray tschar (rows * cols))
+    (upd_Znth k (map Vint (map Int.repr
+      (firstn (Z.to_nat k) (map alive_to_Z (concat (list_grid rows cols g))))) ++ rest)
+      (Vint (Int.repr v))) p
+  |-- gridseg sh rows cols g p (Z.to_nat (k + 1)).
+Proof.
+  intros.
+  saturate_local.
+  unfold gridseg. Exists (tl rest).
+  set (L := map alive_to_Z (concat (list_grid rows cols g))) in *.
+  assert (HL : Zlength L = rows * cols) by (unfold L; rewrite Zlength_map, flat_grid_Zlength; lia).
+  rewrite <- !sublist_firstn in *.
+  destruct rest as [| r rest'].
+  - exfalso. rewrite app_nil_r in H4. list_solve.
+  - simpl tl. apply derives_refl'. f_equal. subst v. list_solve.
+Qed.
+
 Lemma body_world_step: semax_body Vprog Gprog f_world_step world_step_spec.
 Proof.
-start_function.
-Admitted.
+  start_function.
+  subst rows cols.
+  forward.
+  forward_while (world_step_outer_inv p_old p_new sh_old sh_new 10 20 g_old).
+  - Exists 0. rewrite Z.mul_0_l. entailer!. unfold gridseg.
+    simpl. rewrite data_at__tarray.
+    Exists (Zrepeat (default_val tschar) 200). cancel.
+  - entailer!.
+  - forward.
+    forward_while (world_step_inner_inv p_old p_new sh_old sh_new 10 20 g_old y).
+    + Exists 0. entailer!. cancel.
+    + entailer!.
+    + forward_call (sh_old, 10, 20, p_old, g_old, x, y).
+      unfold gridrep, gridseg. Intros rest.
+      assert (0 <= y * 20 + x < Zlength (map Int.repr (map alive_to_Z (concat (list_grid 10 20 g_old))))).
+      { do 2 rewrite Zlength_map. rewrite flat_grid_Zlength; lia. }
+      assert (0 <= y * 20 + x < Zlength (map alive_to_Z (concat (list_grid 10 20 g_old)))).
+      { rewrite Zlength_map. rewrite flat_grid_Zlength; lia. }
+      forward.
+      { rewrite Znth_flat_alive by lia. entailer!.
+        destruct (g_old y x); cbn; rewrite Int.signed_repr by rep_lia; lia. }
+      rewrite Znth_flat_alive by lia.
+      pose proof (alive_neighbors_le 10 20 g_old x y 9) as Hn.
+      change (alive_neighbors_n_of_9 10 20 g_old x y 9) with (alive_neighbors 10 20 g_old x y) in Hn.
+      forward_if (PROP () LOCAL (temp _old p_old; temp _new p_new; temp _y (Vint (Int.repr y)); temp _x (Vint (Int.repr x)))
+                  SEP (gridrep sh_old 10 20 g_old p_old;
+                       gridseg sh_new 10 20 (next_grid 10 20 g_old) p_new (Z.to_nat (y * 20 + x + 1)))).
+      * forward_if (temp _t'2 (Vint (Int.repr (if orb (alive_neighbors 10 20 g_old x y =? 2) (alive_neighbors 10 20 g_old x y =? 3) then 1 else 0)))).
+        -- forward. entailer!. rewrite H13. reflexivity.
+        -- forward. entailer!.
+           set (n := alive_neighbors 10 20 g_old x y) in *.
+           unfold bool2val. destruct (zeq n 3).
+           ++ rewrite e. reflexivity.
+           ++ replace (n =? 2) with false by lia. replace (n =? 3) with false by lia. reflexivity.
+        -- forward_if.
+           ++ forward. unfold gridrep. entailer!.
+              apply gridseg_upd; try lia.
+              rewrite Znth_flat_alive by lia. unfold next_grid.
+              rewrite (alive_to_Z_true _ H12).
+              destruct (orb _ _); [reflexivity | exfalso; apply H13'; reflexivity].
+           ++ forward. unfold gridrep. entailer!.
+              apply gridseg_upd; try lia.
+              rewrite Znth_flat_alive by lia. unfold next_grid.
+              rewrite (alive_to_Z_true _ H12).
+              destruct (orb _ _); [exfalso; apply Int.one_not_zero; exact H13 | reflexivity].
+      * forward_if.
+        -- forward. unfold gridrep. entailer!.
+           apply gridseg_upd; try lia.
+           rewrite Znth_flat_alive by lia. unfold next_grid.
+           rewrite (alive_to_Z_false _ H12), H13. reflexivity.
+        -- forward. unfold gridrep. entailer!.
+           apply gridseg_upd; try lia.
+           rewrite Znth_flat_alive by lia. unfold next_grid.
+           rewrite (alive_to_Z_false _ H12).
+           replace (alive_neighbors 10 20 g_old x y =? 3) with false by lia. reflexivity.
+      * forward. Exists (x + 1). entailer!.
+        replace (y * 20 + (x + 1)) with (y * 20 + x + 1) by lia. cancel.
+    + forward. Exists (y + 1). entailer!.
+      replace ((y + 1) * 20) with (y * 20 + x) by lia. cancel.
+  - forward. Exists (next_grid 10 20 g_old). entailer!.
+    + intros cx Hcx cy Hcy. unfold next_grid. cbv zeta.
+      set (n := alive_neighbors 10 20 g_old cx cy).
+      destruct (g_old cy cx); repeat split; intros [Hg Hc]; try discriminate;
+        destruct (n =? 2) eqn:E2, (n =? 3) eqn:E3; simpl; auto; lia.
+    + apply gridseg_complete; lia.
+Qed.
