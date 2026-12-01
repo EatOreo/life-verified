@@ -105,10 +105,12 @@ Proof.
       destruct (0 <=? yo) eqn:yoge.
       * exfalso. lia.
       * reflexivity.
-    + forward_if True.
+    + forward_if (PROP () LOCAL (temp _grid p; temp _x (Vint (Int.repr x)); temp _y (Vint (Int.repr y)); temp _yo (Vint (Int.repr yo));
+                temp _count (Vint (Int.repr (alive_neighbors_n_of_9 rows cols g x y (3 * Z.to_nat (yo - (y - 1) + 1))))))
+                SEP (gridrep sh rows cols g p)).
       * forward.
         forward_while (neighbors_inner_inv p sh rows cols g x y yo count).
-        -- unfold neighbors_inner_inv. Exists (x-1). entailer!. f_equal. lia.
+        -- unfold neighbors_inner_inv. Exists (x-1). Exists count. entailer!. f_equal. lia.
         -- entailer!.
         -- forward_if (temp _t'1 (Vint (Int.repr (if (0 <=? xo) then (if (xo <? 20) then 1 else 0) else 0)))).
           ++ forward. entailer!.
@@ -125,7 +127,8 @@ Proof.
             destruct (0 <=? xo) eqn:xoge.
             ** exfalso. lia.
             ** reflexivity.
-          ++ forward_if True.
+          ++ clear H3 H4 H8 H9 H10. 
+            forward_if (temp _t'2 (Vint (Int.repr (if 0 <=? xo then if xo <? 20 then (if (xo =? x) then (if (yo =? y) then 0 else 1) else 1) else 0 else 0)))).
             ** forward_if (temp _t'3 (Vint (Int.repr (if (xo =? x) then (if (yo =? y) then 1 else 0) else 0)))).
               --- forward. entailer!. unfold bool2val. do 2 f_equal. rewrite Z.eqb_refl.
                 destruct (Int.eq (Int.repr yo) (Int.repr y)) eqn:yyo.
@@ -137,7 +140,134 @@ Proof.
                 +++ apply int_eq_false_e in yyo. apply repr_neq_e in yyo; try rep_lia.
                   replace (yo =? y) with false by lia. simpl. reflexivity.
               --- forward. entailer!. replace (xo =? x) with false; try reflexivity; try lia.
-              --- forward. entailer!.
+              --- forward. entailer!. rewrite negb_involutive. 
+                assert (0 <=? xo = true /\ xo <? 20 = true). {
+                  destruct (0 <=? xo).
+                  - destruct (xo <? 20).
+                    + auto.
+                    + contradiction.
+                  - contradiction.
+                }
+                destruct H. rewrite H. rewrite H0.
+                destruct (xo =? x).
+                +++ destruct (yo =? y); reflexivity.
+                +++ reflexivity.
             ** forward.
               entailer!.
-            **
+              assert (0 <=? xo = false \/ xo <? 20 = false). {
+                  destruct (0 <=? xo).
+                  - destruct (xo <? 20).
+                    + discriminate H3.
+                    + right. reflexivity.
+                  - left. reflexivity.
+              }
+              destruct H.
+              --- rewrite H. reflexivity.
+              --- rewrite H. destruct (0 <=? xo); reflexivity.
+            ** forward_if (temp _count (Vint (Int.repr (alive_neighbors_n_of_9 10 20 g x y (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1) + 1)))))).
+              --- unfold gridrep.
+                assert (0 <=? xo = true /\ xo <? 20 = true /\ 0 <=? yo = true /\ yo <? 10 = true). {
+                  destruct (0 <=? xo).
+                  - destruct (xo <? 20).
+                    + destruct (0 <=? yo).
+                      * destruct (yo <? 10).
+                        -- auto.
+                        -- contradiction.
+                      * contradiction.
+                    + contradiction.
+                  - contradiction.
+                }
+                assert (0 <= yo * 20 + xo < Zlength (map Int.repr (map alive_to_Z (concat (list_grid rows cols g))))). {
+                  split.
+                  - lia.
+                  - do 2 rewrite Zlength_map. rewrite flat_grid_Zlength; lia.
+                }
+                assert ((0 <= yo * 20 + xo < Zlength (map alive_to_Z (concat (list_grid rows cols g))))). {
+                  split.
+                  - lia.
+                  - rewrite Zlength_map. rewrite flat_grid_Zlength; lia.
+                }
+                forward.
+                +++ entailer!.
+                  rewrite Znth_map by (rewrite flat_grid_Zlength; lia).
+                  rewrite flat_grid_indexing by lia.
+                  destruct (g yo xo); cbn; rewrite Int.signed_repr by rep_lia; lia.
+                +++ forward_if (temp _count (Vint (Int.repr (alive_neighbors_n_of_9 10 20 g x y (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1) + 1)))))).
+                  *** forward. (* AI generated from here *)
+                    ---- entailer!.
+                      assert (0 <= alive_neighbors_n_of_9 10 20 g x y
+                          (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1))) <= 8). { 
+                        pose proof (alive_neighbors_le 10 20 g x y
+                          (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1)))).
+                        split; lia.
+                      }
+                      rewrite Int.signed_repr by rep_lia.
+                      rewrite Int.signed_repr by rep_lia.
+                      rep_lia.
+                    ---- entailer!. f_equal. f_equal.
+                      assert (g yo xo = true). { 
+                        rewrite Znth_map in H10 by (rewrite flat_grid_Zlength; lia).
+                        rewrite flat_grid_indexing in H10 by lia.
+                        destruct (g yo xo); [reflexivity|].
+                        unfold alive_to_Z in H10. apply repr_inj_unsigned in H10; rep_lia.
+                      }
+                      destruct H4 as (A & B & C & D).
+                      rewrite A, B in H3'.
+                      rewrite Z2Nat.inj_add, Nat.add_assoc, Nat.add_1_r by lia.
+                      rewrite alive_neighbors_succ, cell_neighbors_nth by lia.
+                      unfold is_alive, in_grid. rewrite A, B, C, D, H.
+                      destruct (xo =? x), (yo =? y); simpl in H3' |- *; first [reflexivity | lia].
+                  *** forward. entailer!. f_equal. f_equal.
+                    assert (g yo xo = false). { 
+                      rewrite Znth_map in H10 by (rewrite flat_grid_Zlength; lia).
+                      rewrite flat_grid_indexing in H10 by lia.
+                      destruct (g yo xo); [exfalso; apply H10; reflexivity | reflexivity].
+                    }
+                    rewrite Z2Nat.inj_add, Nat.add_assoc, Nat.add_1_r by lia.
+                    rewrite alive_neighbors_succ, cell_neighbors_nth by lia.
+                    unfold is_alive. rewrite H, !andb_false_r. simpl. lia.
+                  *** entailer!.
+              --- forward. entailer!. f_equal. f_equal.
+                rewrite Z2Nat.inj_add, Nat.add_assoc, Nat.add_1_r by lia.
+                rewrite alive_neighbors_succ, cell_neighbors_nth by lia.
+                unfold is_alive, in_grid.
+                destruct (0 <=? xo), (xo <? 20), (xo =? x), (yo =? y); simpl in H3 |- *;
+                  first [lia | exfalso; apply Int.one_not_zero; exact H3].
+              --- forward.
+                Exists (xo + 1, alive_neighbors_n_of_9 10 20 g x y (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1) + 1))).
+                entailer!.
+                split; [lia|].
+                replace (xo + 1 - (x - 1)) with (xo - (x - 1) + 1) by lia. reflexivity.
+        -- forward. entailer!. f_equal. f_equal. f_equal. lia.
+      * forward. entailer!. f_equal. f_equal.
+        assert (Hrow : andb (0 <=? yo) (yo <? 10) = false). {
+          destruct (0 <=? yo), (yo <? 10); try reflexivity.
+          exfalso. apply Int.one_not_zero. exact H7.
+        }
+        pose proof (cell_neighbors_nth 10 20 g x y (x - 1) yo ltac:(lia) ltac:(lia)) as N0.
+        pose proof (cell_neighbors_nth 10 20 g x y x yo ltac:(lia) ltac:(lia)) as N1.
+        pose proof (cell_neighbors_nth 10 20 g x y (x + 1) yo ltac:(lia) ltac:(lia)) as N2.
+        unfold is_alive, in_grid in N0, N1, N2.
+        rewrite Hrow, andb_false_r, andb_false_l, andb_false_r in N0, N1, N2.
+        replace (3 * Z.to_nat (yo - (y - 1) + 1))%nat
+          with (S (S (S (3 * Z.to_nat (yo - (y - 1)))))) by lia.
+        replace (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (x - 1 - (x - 1)))%nat
+          with (3 * Z.to_nat (yo - (y - 1)))%nat in N0 by lia.
+        replace (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (x - (x - 1)))%nat
+          with (S (3 * Z.to_nat (yo - (y - 1)))) in N1 by lia.
+        replace (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (x + 1 - (x - 1)))%nat
+          with (S (S (3 * Z.to_nat (yo - (y - 1))))) in N2 by lia.
+        rewrite !alive_neighbors_succ, N0, N1, N2. simpl. lia.
+      * forward.
+        Exists (yo + 1, alive_neighbors_n_of_9 rows cols g x y (3 * Z.to_nat (yo - (y - 1) + 1))).
+        entailer!.
+        split; [lia|].
+        replace (yo + 1 - (y - 1)) with (yo - (y - 1) + 1) by lia. reflexivity.
+  - forward. entailer!.
+    unfold alive_neighbors. replace (yo - (y - 1)) with 3 by lia. reflexivity.
+Qed.
+
+Lemma body_world_step: semax_body Vprog Gprog f_world_step world_step_spec.
+Proof.
+start_function.
+Admitted.

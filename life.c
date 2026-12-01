@@ -95,6 +95,7 @@ void init_grid(char *grid) {
 /*@
   PROOF verif_life.v:body_neighbors
   SPEC life_spec.v:neighbors_spec <{
+    DECLARE _neighbors
     WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z
     PRE [ tptr tschar, tint, tint ]
       PROP  (
@@ -106,7 +107,7 @@ void init_grid(char *grid) {
       SEP (gridrep sh rows cols g p)
     POST [ tint ]
       PROP ()
-      RETURN (Vint (Int.repr (neighbors rows cols g x y)))
+      RETURN (Vint (Int.repr (alive_neighbors rows cols g x y)))
       SEP (gridrep sh rows cols g p)
   }>
 */
@@ -136,12 +137,12 @@ int neighbors(char *grid, int x, int y) {
       int xo = x-1; 
       /*@
         INV life_spec.v:neighbors_inner_inv <{
-          EX xo : Z,
+          EX xo : Z, EX count' : Z,
           PROP (
             0 <= x < cols; 0 <= y < rows;
             y-1 <= yo <= y+2;
             x-1 <= xo <= x+2;
-            count = alive_neighbors_n_of_9 rows cols g x y (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1)))
+            count' = alive_neighbors_n_of_9 rows cols g x y (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1)))
           )
           LOCAL (
             temp _grid p;
@@ -149,7 +150,7 @@ int neighbors(char *grid, int x, int y) {
             temp _y (Vint (Int.repr y));
             temp _xo (Vint (Int.repr xo));
             temp _yo (Vint (Int.repr yo));
-            temp _count (Vint (Int.repr count))
+            temp _count (Vint (Int.repr count'))
           )
           SEP (gridrep sh rows cols g p)
         }>
@@ -166,6 +167,37 @@ int neighbors(char *grid, int x, int y) {
   return count;
 }
 
+/*@
+  PROOF verif_life.v:body_world_step
+  SPEC life_spec.v:world_step_spec <{
+    DECLARE _world_step
+    WITH sh_old: share, sh_new: share, rows: Z, cols: Z, p_old: val, p_new: val, g_old: grid, g_new: grid
+    PRE [ tptr tschar, tptr tschar ]
+      PROP  (
+        readable_share sh_old;
+        writable_share sh_new;
+        rows = 10; cols = 20
+      )
+      PARAMS (p_old; p_new)
+      SEP (
+        gridrep sh_old rows cols g_old p_old;
+        data_at_ sh_new (tarray tschar (rows * cols)) p_new
+      )
+    POST [ tvoid ]
+      PROP (
+        forall (x y : Z), 0 <= x < cols -> 0 <= y < rows ->
+          (g_old x y = true /\ alive_neighbors rows cols g_old x y < 2 -> g_new x y = false)
+          /\ (g_old x y = true /\ (alive_neighbors rows cols g_old x y = 2 \/ alive_neighbors rows cols g_old x y = 3) -> g_new x y = true)
+          /\ (g_old x y = true /\ alive_neighbors rows cols g_old x y > 3 -> g_new x y = false)
+          /\ (g_old x y = false /\ alive_neighbors rows cols g_old x y = 3 -> g_new x y = true)
+      )
+      RETURN ()
+      SEP (
+        gridrep sh_old rows cols g_old p_old;
+        gridrep sh_new rows cols g_new p_new
+      )
+  }>
+*/
 void world_step(char *old, char *new) {
   for (int y = 0; y < ROWS; y++) {
     for (int x = 0; x < COLS; x++) {

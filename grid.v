@@ -367,10 +367,10 @@ Fixpoint alive_neighbors_n_of_9 (rows cols : Z) (g : grid) (x y : Z) (n : nat) :
     + if (nth k (cell_neighbors rows cols g x y) false) then 1 else 0
   end.
 
-Definition neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
+Definition alive_neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
   alive_neighbors_n_of_9 rows cols g x y 9.
 
-Example ex_neighbors : neighbors 3 3 (fun y => fun x => x =? 1) 1 1 = 2.
+Example ex_alive_neighbors : alive_neighbors 3 3 (fun y => fun x => x =? 1) 1 1 = 2.
 Proof. compute. reflexivity. Qed.
 
 
@@ -379,7 +379,6 @@ Definition neighbor_offsets_check : list (Z * Z) := [
   (-1, 0);       (1, 0);
   (-1, 1);(0, 1);(1, 1)
 ].
-
 
 (* another implementation of the neighbors computation to check correctness *)
 Definition neighbors_check (rows cols : Z) (g : grid) (x y : Z) : Z :=
@@ -391,7 +390,7 @@ Definition neighbors_check (rows cols : Z) (g : grid) (x y : Z) : Z :=
 
 (* AI generated proof below *)
 Theorem neighbors_check_same: forall (rows cols : Z) (g : grid) (x y : Z),
-  neighbors rows cols g x y = neighbors_check rows cols g x y.
+  alive_neighbors rows cols g x y = neighbors_check rows cols g x y.
 Proof.
   intros rows cols g x y.
   (* every cell of the 3x3 window: the C loop's alive test agrees with the
@@ -468,7 +467,7 @@ Proof.
              rewrite Hg. symmetry. rewrite HZnNilL. apply HZnNil. }
   (* the C loop visits the 3x3 window row major, skipping the centre, which is
      exactly the 8 offsets that neighbors_check folds over *)
-  unfold neighbors.
+  unfold alive_neighbors.
   cbn.
   unfold cell_neighbors, neighbor_offsets.
   cbn.
@@ -476,4 +475,39 @@ Proof.
   cbn.
   rewrite !Hcell.
   ring.
+Qed.
+
+Lemma alive_neighbors_succ : forall rows cols (g : grid) x y n,
+  alive_neighbors_n_of_9 rows cols g x y (S n)
+  = alive_neighbors_n_of_9 rows cols g x y n
+    + (if nth n (cell_neighbors rows cols g x y) false then 1 else 0).
+Proof. reflexivity. Qed.
+
+Lemma alive_neighbors_le : forall rows cols (g : grid) x y n,
+  0 <= alive_neighbors_n_of_9 rows cols g x y n <= Z.of_nat n.
+Proof.
+  intros rows cols g x y n. induction n.
+  - cbn. lia.
+  - rewrite alive_neighbors_succ.
+    destruct (nth n (cell_neighbors rows cols g x y) false); cbn; lia.
+Qed.
+
+Lemma cell_neighbors_nth : forall rows cols (g : grid) x y xo yo,
+  x - 1 <= xo <= x + 1 -> y - 1 <= yo <= y + 1 ->
+  nth (3 * Z.to_nat (yo - (y - 1)) + Z.to_nat (xo - (x - 1))) (cell_neighbors rows cols g x y) false
+  = andb (negb (andb (xo =? x) (yo =? y))) (is_alive rows cols g xo yo).
+Proof.
+  intros rows cols g x y xo yo Hx Hy.
+  assert (Hi : (Z.to_nat (yo - (y - 1)) = 0%nat /\ yo = y + -1) \/
+               (Z.to_nat (yo - (y - 1)) = 1%nat /\ yo = y + 0) \/
+               (Z.to_nat (yo - (y - 1)) = 2%nat /\ yo = y + 1)) by lia.
+  assert (Hj : (Z.to_nat (xo - (x - 1)) = 0%nat /\ xo = x + -1) \/
+               (Z.to_nat (xo - (x - 1)) = 1%nat /\ xo = x + 0) \/
+               (Z.to_nat (xo - (x - 1)) = 2%nat /\ xo = x + 1)) by lia.
+  destruct Hi as [[-> ->]|[[-> ->]|[-> ->]]];
+  destruct Hj as [[-> ->]|[[-> ->]|[-> ->]]];
+  unfold cell_neighbors, neighbor_offsets; simpl;
+  repeat match goal with |- context [?a =? ?b] =>
+    (replace (a =? b) with true by lia) || (replace (a =? b) with false by lia) end;
+  reflexivity.
 Qed.
