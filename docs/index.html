@@ -1,0 +1,185 @@
+<!doctype html>
+<title>Verified Life</title>
+<style>body { text-align: center; }</style>
+<h1> Life in Verified C</h1>
+<canvas id="c" width="600" height="300"></canvas>
+<pre id="ascii" style="display: inline-block; vertical-align: top; margin: 0 0 0 20px;"></pre><br>
+<button id="step">step</button>
+<script type="module">
+  // emcc life.c -O2 --no-entry -sSTANDALONE_WASM -sEXPORTED_FUNCTIONS=_init_grid,_set_cell,_world_step,_malloc -o web/life.wasm && cp life.c web/
+  const { instance } = await WebAssembly.instantiateStreaming(fetch("life.wasm"));
+  const c = instance.exports;
+  c._initialize();
+
+  const ROWS = 10, COLS = 20, SIZE = 30;
+  let cur = c.malloc(ROWS * COLS), next = c.malloc(ROWS * COLS);
+  c.init_grid(cur);
+  for (const [x, y] of [[9, 4], [9, 5], [9, 6], [8, 3], [8, 4], [8, 5]])
+    c.set_cell(cur, x, y, 42); // '*'
+
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  function draw() {
+    const grid = new Uint8Array(c.memory.buffer, cur, ROWS * COLS);
+    ctx.clearRect(0, 0, COLS * SIZE, ROWS * SIZE);
+    for (let i = 0; i < ROWS * COLS; i++)
+      if (grid[i] === 42) ctx.fillRect((i % COLS) * SIZE, Math.floor(i / COLS) * SIZE, SIZE, SIZE);
+    ctx.beginPath();
+    for (let x = 0; x <= COLS; x++) ctx.rect(Math.min(x * SIZE, COLS * SIZE - 1) + 0.5, 0, 0, ROWS * SIZE);
+    for (let y = 0; y <= ROWS; y++) ctx.rect(0, Math.min(y * SIZE, ROWS * SIZE - 1) + 0.5, COLS * SIZE, 0);
+    ctx.strokeStyle = "#ccc";
+    ctx.stroke();
+    let text = "";
+    for (let y = 0; y < ROWS; y++)
+      text += String.fromCharCode(...grid.subarray(y * COLS, (y + 1) * COLS)) + "\n";
+    document.getElementById("ascii").textContent = text;
+  }
+
+  canvas.onclick = (e) => {
+    const x = Math.floor(e.offsetX / SIZE), y = Math.floor(e.offsetY / SIZE);
+    const alive = new Uint8Array(c.memory.buffer, cur, ROWS * COLS)[y * COLS + x] === 42;
+    c.set_cell(cur, x, y, alive ? 46 : 42); // '.' or '*'
+    draw();
+  };
+
+  document.getElementById("step").onclick = () => {
+    c.world_step(cur, next);
+    [cur, next] = [next, cur];
+    draw();
+  };
+  draw();
+</script>
+
+<hr>
+<pre style="display: inline-block; text-align: left;">
+#define ROWS 10
+#define COLS 20
+#define DEAD '.'
+#define ALIVE '*'
+#define CELL(grid, x, y) grid[y*COLS + x]
+
+/*@
+  PROOF verif_life.v:body_init
+  SPEC life_spec.v:init_spec <{
+    WITH p: val, sh: share, rows: Z, cols: Z
+    PRE [ tptr tschar ]
+      PROP  (writable_share sh; rows = 10; cols = 20)
+      PARAMS (p)
+      SEP (data_at_ sh (tarray tschar (rows * cols)) p)
+    POST [ tvoid ]
+      PROP ()
+      RETURN ()
+      SEP (gridrep sh rows cols dead_grid p)
+  }>
+*/
+void init_grid(char *grid) {
+  int y = 0;
+  while (y < ROWS) {
+    int x = 0;
+    while (x < COLS) {
+      CELL(grid, x, y) = DEAD;
+      x++;
+    }
+    y++;
+  }
+}
+
+/*@
+  PROOF verif_life.v:body_neighbors
+  SPEC life_spec.v:neighbors_spec <{
+    DECLARE _neighbors
+    WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z
+    PRE [ tptr tschar, tint, tint ]
+      PROP  (
+        readable_share sh;
+        rows = 10; cols = 20;
+        0 <= x < cols; 0 <= y < rows
+      )
+      PARAMS (p; Vint (Int.repr x); Vint (Int.repr y))
+      SEP (gridrep sh rows cols g p)
+    POST [ tint ]
+      PROP ()
+      RETURN (Vint (Int.repr (alive_neighbors rows cols g x y)))
+      SEP (gridrep sh rows cols g p)
+  }>
+*/
+int neighbors(char *grid, int x, int y) {
+  int count = 0;
+  int yo = y-1;
+  while (yo <= y+1) {
+    if (yo >= 0 && yo < ROWS) {
+      int xo = x-1; 
+      while (xo <= x+1) {
+        if (xo >= 0 && xo < COLS && !(xo == x && yo == y)) {
+          if (CELL(grid, xo, yo) == ALIVE) count++;
+        }
+        xo++;
+      }
+    }
+    yo++;
+  }
+  return count;
+}
+
+/*@
+  PROOF verif_life.v:body_world_step
+  SPEC life_spec.v:world_step_spec <{
+    DECLARE _world_step
+    WITH sh_old: share, sh_new: share, rows: Z, cols: Z, p_old: val, p_new: val, g_old: grid
+    PRE [ tptr tschar, tptr tschar ]
+      PROP  (
+        readable_share sh_old;
+        writable_share sh_new;
+        rows = 10; cols = 20
+      )
+      PARAMS (p_old; p_new)
+      SEP (
+        gridrep sh_old rows cols g_old p_old;
+        data_at_ sh_new (tarray tschar (rows * cols)) p_new
+      )
+    POST [ tvoid ]
+      EX g_new: grid,
+      PROP (
+        (* rules from https://en.wikipedia.org/wiki/Conway's_Game_of_Life#Rules *)
+        forall (x y : Z), 0 <= x < cols -> 0 <= y < rows ->
+          (* 1. Any live cell with fewer than two live neighbours dies, as if by underpopulation. *)
+          (g_old y x = true /\ alive_neighbors rows cols g_old x y < 2 -> g_new y x = false)
+          (* 2. Any live cell with two or three live neighbours lives on to the next generation. *)
+          /\ (g_old y x = true /\ (alive_neighbors rows cols g_old x y = 2 \/ alive_neighbors rows cols g_old x y = 3) -> g_new y x = true)
+          (* 3. Any live cell with more than three live neighbours dies, as if by overpopulation. *)
+          /\ (g_old y x = true /\ alive_neighbors rows cols g_old x y > 3 -> g_new y x = false)
+          (* 4. Any dead cell with exactly three live neighbours becomes a live cell, as if by reproduction. *)
+          /\ (g_old y x = false /\ alive_neighbors rows cols g_old x y = 3 -> g_new y x = true)
+      )
+      RETURN ()
+      SEP (
+        gridrep sh_old rows cols g_old p_old;
+        gridrep sh_new rows cols g_new p_new
+      )
+  }>
+*/
+void world_step(char *old, char *new) {
+  int y = 0;
+  while (y < ROWS) {
+    int x = 0;
+    while (x < COLS) {
+      int n = neighbors(old, x, y);
+      if (CELL(old, x, y) == ALIVE) {
+        if (n == 2 || n == 3) {
+          CELL(new, x, y) = ALIVE;
+        }
+        else {
+          CELL(new, x, y) = DEAD;
+        }
+      } else if (n == 3) {
+          CELL(new, x, y) = ALIVE;
+      }
+      else {
+        CELL(new, x, y) = DEAD;
+      }
+      x++;
+    }
+    y++;
+  }
+}
+</pre>

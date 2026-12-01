@@ -6,9 +6,6 @@
 #define DEAD '.'
 #define ALIVE '*'
 
-#define MAX(a, b) ((a) > (b) ? (a) : (b))
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
-
 #define CELL(grid, x, y) grid[y*COLS + x]
 
 /*@
