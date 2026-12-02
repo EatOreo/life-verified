@@ -70,13 +70,19 @@
   |
   <a href="https://git.marfavi.com/code2rocq/crocq"> Crocq extension </a>
   <br>
-  The novel thing about this C implementation of Conway's Game of Life is that it is formally verified to be correct in the Rocq theorem prover by using the <a href="https://vst.cs.princeton.edu/veric/">Verifiable C</a> program logic to prove the implementation against a formalization of <a href="https://en.wikipedia.org/wiki/Conway's_Game_of_Life#Rules">the rules</a>. 
+  The novelty about this C implementation of Conway's Game of Life is that it is formally verified to be correct in the Rocq theorem prover by using the <a href="https://vst.cs.princeton.edu/veric/">Verifiable C</a> program logic to prove the implementation against a formalization of <a href="https://en.wikipedia.org/wiki/Conway's_Game_of_Life#Rules">the rules</a>. 
   Line 20-29 of the <a href="#world_step"><code>world_step</code></a> function snippet contains this formalization.
   This is made as a case study for a thesis project, exploring working with the Crocq extension when creating a new verified C program where the C code, specifications, and proofs are developed incrementally in parallel.
-  The implementation is contained in <a href="https://github.com/EatOreo/life-verified/blob/main/life.c">life.c</a>, Crocq allows us to define the specifications of functions as annotations inside C comments, the proofs are in <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v">verif_life.c</a>. We have compiled the implementation to wasm and call from js into the canvas above, although the proved properties are only formally guaranteed to be preserved when using the CompCert compiler.
+  The implementation is contained in <a href="https://github.com/EatOreo/life-verified/blob/main/life.c">life.c</a>, Crocq allows us to define the specifications of functions as annotations inside C comments, the proofs are in <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v">verif_life.c</a>.
+  We have compiled the implementation to wasm and call it from js into the canvas above, although the proved properties are only formally guaranteed to be preserved when using the CompCert compiler.
 </p>
 
 <h2>life.c</h2>
+
+<p>
+  The first consideration was how to represent the game of life grid in memory in C. To keep the implementation simple we decided on a char array of length rows*cols, that is a finite grid where cells out of bounds will always be dead (even though this makes cells on the border behave unexpected). Below are the macros used in the program.
+</p>
+
 <pre class="src">
 #define ROWS 10
 #define COLS 20
@@ -85,7 +91,18 @@
 #define CELL(grid, x, y) grid[y*COLS + x]
 </pre>
 
+<p>
+  The next consideration was the functional model of the grid in Rocq, this should be a high-level representation not concerned about things like memory layout. We decided on a total map: <code>Definition grid := Z -> Z -> bool.</code> A function taking coordinate integers y and x and returning whether that cell is alive. <a href="https://github.com/EatOreo/life-verified/blob/main/grid.v#L45">grid.v</a> contains the definition and a bunch of lemmas about it. The goal is then to define a memory predicate that states that a C array contains a particular <code>grid</code>. This is called <a href="https://github.com/EatOreo/life-verified/blob/main/life_spec.v#L10">gridrep</a>, taking a permission share, rows, columns, a grid, and a pointer value, basically wrapping the data_at (~separation points-to) assertion saying that there is the grid flattened down to a rows*cols length array at the pointer address.
+</p>
+
 <section id="init_grid"><h3>init_grid</h3></section>
+
+<p>
+  Take for instance the <code>init_grid</code> function, the specification is that it takes an arbitrary char array of length rows*cols and modifies it such that the dead_grid is reflected on it:
+  <code>(fun y -> fun x -> false)</code>
+  so all cells in the array are set to dead in the postcondition. Notice that it is the same pointer p taken as parameter and in the data_at_ assertion in the precondition, the same p is in the gridrep assertion in the postcondition.
+</p>
+
 <pre class="src">
 /*@
   PROOF <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v#L17">verif_life.v:body_init</a>
@@ -115,6 +132,25 @@ void init_grid(char *grid) {
 </pre>
 
 <section id="neighbors"><h3>neighbors</h3></section>
+
+<p>
+  The biggest challenge was specifying and proving the <code>neighbors</code> function, the function that given a grid and x,y coordinates returns the amount of alive neighbors that cell has. In Rocq we modeled this functionality:
+  <pre>
+Definition neighbor_offsets : list (Z * Z) := [
+  (-1,-1);(0,-1);(1,-1);
+  (-1, 0);       (1, 0);
+  (-1, 1);(0, 1);(1, 1)
+].
+
+Definition alive_neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
+  fold_right
+    (fun '(xo, yo) count =>
+      count + (if Znth (x + xo) (Znth (y + yo) (list_grid rows cols g)) then 1 else 0))
+    0
+    neighbor_offsets.
+  </pre>
+</p>
+
 <pre class="src">
 /*@
   PROOF <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v#L85">verif_life.v:body_neighbors</a>
