@@ -11,7 +11,6 @@
 </style>
 <h1> Life in Verified C</h1>
 <canvas id="c" width="600" height="300"></canvas>
-<pre id="ascii" style="display: inline-block; vertical-align: top; margin: 0 0 0 20px;"></pre><br>
 <button id="step">step</button>
 <script type="module">
   const hl = line => line.replace(/(<[^>]*>)|(\(\*.*?\*\))|(#define|\b(?:int|char|void|while|if|else|return)\b)|\b(?:PROOF|SPEC|INV|DECLARE|WITH|PRE|POST|PROP|PARAMS|LOCAL|RETURN|SEP|EX|forall)\b/g,
@@ -91,16 +90,16 @@
 #define CELL(grid, x, y) grid[y*COLS + x]
 </pre>
 
+<pre id="ascii" style="display: inline-block; vertical-align: top; margin: 0 0 0 20px;"></pre>
+
 <p>
-  The next consideration was the functional model of the grid in Rocq, this should be a high-level representation not concerned about things like memory layout. We decided on a total map: <code>Definition grid := Z -> Z -> bool.</code> A function taking coordinate integers y and x and returning whether that cell is alive. <a href="https://github.com/EatOreo/life-verified/blob/main/grid.v#L45">grid.v</a> contains the definition and a bunch of lemmas about it. The goal is then to define a memory predicate that states that a C array contains a particular <code>grid</code>. This is called <a href="https://github.com/EatOreo/life-verified/blob/main/life_spec.v#L10">gridrep</a>, taking a permission share, rows, columns, a grid, and a pointer value, basically wrapping the data_at (~separation points-to) assertion saying that there is the grid flattened down to a rows*cols length array at the pointer address.
+  The next consideration was the functional model of the grid in Rocq, this should be a high-level representation not concerned about things like memory allocation/layout. We decided on a total map: <code>Definition grid := Z -> Z -> bool.</code> A function taking coordinate integers y and x and returning whether that cell is alive. <a href="https://github.com/EatOreo/life-verified/blob/main/grid.v#L45">grid.v</a> contains the definition and a bunch of lemmas about it. The goal is then to define a memory predicate that states that a C array contains a particular <code>grid</code>. This we call <a href="https://github.com/EatOreo/life-verified/blob/main/life_spec.v#L10">gridrep</a>, taking a permission share, rows, columns, a grid, and a pointer value, basically wrapping the data_at (~separation points-to) assertion saying that there is the grid flattened down to a rows*cols length array at the pointer address.
 </p>
 
 <section id="init_grid"><h3>init_grid</h3></section>
 
 <p>
-  Take for instance the <code>init_grid</code> function, the specification is that it takes an arbitrary char array of length rows*cols and modifies it such that the dead_grid is reflected on it:
-  <code>(fun y -> fun x -> false)</code>
-  so all cells in the array are set to dead in the postcondition. Notice that it is the same pointer p taken as parameter and in the data_at_ assertion in the precondition, the same p is in the gridrep assertion in the postcondition.
+  Take for instance the <code>init_grid</code> function, the specification states that it takes an arbitrary char array of length rows*cols and modifies it such that the dead_grid <code>(fun y -> fun x -> false)</code> is reflected on it so all cells in the array are set to dead in the postcondition. Notice that it is the same pointer p taken as parameter and in the data_at_ assertion in the precondition, the same p is in the gridrep assertion in the postcondition.
 </p>
 
 <pre class="src">
@@ -109,7 +108,7 @@
   SPEC <a href="https://github.com/EatOreo/life-verified/blob/main/life_spec.v#L87">life_spec.v:init_spec</a> <{
     WITH p: val, sh: share, rows: Z, cols: Z
     PRE [ tptr tschar ]
-      PROP  (writable_share sh; rows = 10; cols = 20)
+      PROP (writable_share sh; rows = 10; cols = 20)
       PARAMS (p)
       SEP (data_at_ sh (tarray tschar (rows * cols)) p)
     POST [ tvoid ]
@@ -141,7 +140,6 @@ Definition neighbor_offsets : list (Z * Z) := [
   (-1, 0);       (1, 0);
   (-1, 1);(0, 1);(1, 1)
 ].
-
 Definition alive_neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
   fold_right
     (fun '(xo, yo) count =>
@@ -149,6 +147,8 @@ Definition alive_neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
     0
     neighbor_offsets.
   </pre>
+
+  <code>alive_neighbors</code> first reflects the grid onto a matrix with <code>list_grid</code> such that out of bounds coordinates default to false, then sums all neighbors relative to x,y that are alive in the grid. The loop invariants (not included below for simplicity) requires the idea of partially counted neighbors, which means that the definition of <code>alive_neighbors</code> that we <a href="https://github.com/EatOreo/life-verified/blob/main/grid.v#L363">actually use</a> for the proof is slightly different, though it is equivalent to the one above (proved). Below is the C implementation with the specification saying that it behaves equivalently (the RETURN part). The proof is pretty rough and long and due to time constraints and laziness partly ai generated.
 </p>
 
 <pre class="src">
@@ -158,7 +158,7 @@ Definition alive_neighbors (rows cols : Z) (g : grid) (x y : Z) : Z :=
     DECLARE _neighbors
     WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z
     PRE [ tptr tschar, tint, tint ]
-      PROP  (
+      PROP (
         readable_share sh;
         rows = 10; cols = 20;
         0 <= x < cols; 0 <= y < rows
@@ -191,6 +191,12 @@ int neighbors(char *grid, int x, int y) {
 </pre>
 
 <section id="world_step"><h3>world_step</h3></section>
+
+<p>
+  The <code>world_step</code> function is main function of the game, it is here the next generation is calculated. It takes two arrays the old (current generation) and the new (next generation) and calculates the next generation from the old into the new. With this implementation the caller only needs to allocate two arrays that can be interchanged every generation, likely more efficient than the pure functional implementation, that given the old grid returns a new immutable grid with the new generation, which you would make in a high-level language like OCaml (if you for instance did code-extraction from the functional model in Rocq).
+  Line 20-29 is where the rules of the game of life are enforced on the new grid, notice that the precondition says that pointer p_new can be any char array of rows*cols length, while in the postcondition p_new points to a <code>gridrep</code> with the new grid (meaning the array has been modified).
+</p>
+
 <pre class="src">
 /*@
   PROOF <a href="https://github.com/EatOreo/life-verified/blob/main/verif_life.v#L312">verif_life.v:body_world_step</a>
@@ -198,7 +204,7 @@ int neighbors(char *grid, int x, int y) {
     DECLARE _world_step
     WITH sh_old: share, sh_new: share, rows: Z, cols: Z, p_old: val, p_new: val, g_old: grid
     PRE [ tptr tschar, tptr tschar ]
-      PROP  (
+      PROP (
         readable_share sh_old;
         writable_share sh_new;
         rows = 10; cols = 20
@@ -254,3 +260,7 @@ void world_step(char *old, char *new) {
   }
 }
 </pre>
+
+<p>
+  A fair sceptisism might be that the C code itself is almost simpler than the specification to read and be convinced has no errors (especially for a C programmer). This implementation was made as an interesting case study and to test the Crocq extension. A cooler version of this would be to implement an efficient infinite grid representation in C, maybe that resizes when needed, and prove that correct. This would even simplify some of the specifications since it is closer to the total map representation of the grid, but it would require more and better C code and especially harder and longer proofs.
+</p>

@@ -13,7 +13,7 @@
   SPEC life_spec.v:init_spec <{
     WITH p: val, sh: share, rows: Z, cols: Z
     PRE [ tptr tschar ]
-      PROP  (writable_share sh; rows = 10; cols = 20)
+      PROP (writable_share sh; rows = 10; cols = 20)
       PARAMS (p)
       SEP (data_at_ sh (tarray tschar (rows * cols)) p)
     POST [ tvoid ]
@@ -68,7 +68,7 @@ void init_grid(char *grid) {
     DECLARE _neighbors
     WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z
     PRE [ tptr tschar, tint, tint ]
-      PROP  (
+      PROP (
         readable_share sh;
         rows = 10; cols = 20;
         0 <= x < cols; 0 <= y < rows
@@ -143,7 +143,7 @@ int neighbors(char *grid, int x, int y) {
     DECLARE _world_step
     WITH sh_old: share, sh_new: share, rows: Z, cols: Z, p_old: val, p_new: val, g_old: grid
     PRE [ tptr tschar, tptr tschar ]
-      PROP  (
+      PROP (
         readable_share sh_old;
         writable_share sh_new;
         rows = 10; cols = 20
@@ -243,7 +243,7 @@ void world_step(char *old, char *new) {
     DECLARE _set_cell
     WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, alive: bool
     PRE [ tptr tschar, tint, tint, tschar ]
-      PROP  (
+      PROP (
         writable_share sh;
         rows = 10; cols = 20;
         0 <= x < cols; 0 <= y < rows

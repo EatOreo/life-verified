@@ -68,7 +68,7 @@ Definition set_cell_spec : ident * funspec :=
 DECLARE _set_cell
 WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z, alive: bool
 PRE [ tptr tschar, tint, tint, tschar ]
-  PROP  (
+  PROP (
     writable_share sh;
     rows = 10; cols = 20;
     0 <= x < cols; 0 <= y < rows
@@ -89,7 +89,7 @@ Definition init_spec : ident * funspec :=
 DECLARE _init_grid
 WITH p: val, sh: share, rows: Z, cols: Z
 PRE [ tptr tschar ]
-  PROP  (writable_share sh; rows = 10; cols = 20)
+  PROP (writable_share sh; rows = 10; cols = 20)
   PARAMS (p)
   SEP (data_at_ sh (tarray tschar (rows * cols)) p)
 POST [ tvoid ]
@@ -103,7 +103,7 @@ Definition neighbors_spec : ident * funspec :=
 DECLARE _neighbors
 WITH sh: share, rows: Z, cols: Z, p: val, g: grid, x: Z, y: Z
 PRE [ tptr tschar, tint, tint ]
-  PROP  (
+  PROP (
     readable_share sh;
     rows = 10; cols = 20;
     0 <= x < cols; 0 <= y < rows
@@ -120,7 +120,7 @@ Definition world_step_spec : ident * funspec :=
 DECLARE _world_step
 WITH sh_old: share, sh_new: share, rows: Z, cols: Z, p_old: val, p_new: val, g_old: grid
 PRE [ tptr tschar, tptr tschar ]
-  PROP  (
+  PROP (
     readable_share sh_old;
     writable_share sh_new;
     rows = 10; cols = 20
